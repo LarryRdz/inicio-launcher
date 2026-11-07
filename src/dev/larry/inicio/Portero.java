@@ -1,0 +1,71 @@
+package dev.larry.inicio;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+/**
+ * Portero para Fire TV. Fire OS no deja cambiar de launcher: el de Amazon es un paquete protegido
+ * (no se puede desactivar, suspender ni ocultar), set-home-activity se ignora y el botón Inicio del
+ * mando se procesa antes de que lo vea ningún servicio de accesibilidad. Así que el portero vigila la
+ * pantalla: cuando el launcher de Amazon sale en primer plano (botón Inicio, al encender, al salir de
+ * una app) le cede el sitio a Inicio. Medido: Inicio queda delante ~0,5 s después de pulsar.
+ *
+ * La decisión se toma preguntando al sistema qué ventana está activa de verdad, varias veces tras cada
+ * aparición de Amazon. No se fía de indicadores propios (Inicio en primer plano, etc.): con pulsaciones
+ * rápidas, el aviso de Amazon y el ciclo de vida de Inicio llegan desordenados y Amazon se quedaba.
+ * En una tele con Android normal no hace falta activarlo.
+ */
+public final class Portero extends AccessibilityService {
+    static final String AMAZON = "com.amazon.tv.launcher";
+    private static final String AMAZON_HOME = "com.amazon.tv.launcher.ui.HomeActivity_vNext";
+    /** Comprobaciones tras cada aparición de Amazon (ms): al momento y luego mientras se asienta. */
+    private static final long[] CHECKS = {0, 300, 800, 1600, 3000};
+
+    /** Al abrir a propósito el launcher de Amazon desde Inicio, su llegada no se intercepta hasta entonces. */
+    static long amazonUntil;
+    private long opened;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable check = this::check;
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        if (e.getClassName() == null || !AMAZON_HOME.contentEquals(e.getClassName())) return;
+        if (SystemClock.uptimeMillis() < amazonUntil) return;
+        handler.removeCallbacks(check);
+        for (long delay : CHECKS) handler.postDelayed(check, delay);
+    }
+
+    /** Si la ventana activa es el launcher de Amazon, abre Inicio. */
+    private void check() {
+        if (SystemClock.uptimeMillis() < amazonUntil) return;
+        String active = activePackage();
+        boolean amazon = active != null ? AMAZON.equals(active) : !Home.front;
+        if (!amazon) return;
+        // varias comprobaciones seguidas con Amazon aún delante: no repetir la petición en el mismo instante
+        if (SystemClock.uptimeMillis() - opened < 250) return;
+        opened = SystemClock.uptimeMillis();
+        startActivity(new Intent(this, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** Paquete de la ventana activa según el sistema (null si no se sabe). */
+    private String activePackage() {
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) return null;
+            CharSequence p = root.getPackageName();
+            return p == null ? null : p.toString();
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    @Override
+    public void onInterrupt() {
+    }
+}

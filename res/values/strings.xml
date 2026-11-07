@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Inicio</string>
+    <string name="portero_desc">Fire TV: cuando aparece el launcher de Amazon (botón Inicio, al encender, al salir de una app) abre Inicio en su lugar. Solo mira esa pantalla.</string>
+</resources>

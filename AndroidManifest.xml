@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher "Inicio": sin permiso INTERNET a propósito (no puede descargar anuncios ni contenido). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.larry.inicio">
+    <!-- Solo almacenamiento: config y fondo en /sdcard/Inicio (editable por ADB y USB) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/icon"
+        android:banner="@drawable/banner"
+        android:theme="@style/Inicio"
+        android:allowBackup="false"
+        android:hardwareAccelerated="false"
+        android:requestLegacyExternalStorage="true">
+        <activity
+            android:name=".Home"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:clearTaskOnLaunch="true"
+            android:excludeFromRecents="true"
+            android:resumeWhilePausing="true"
+            android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode|locale|layoutDirection|fontScale|density">
+            <!-- prioridad por encima de la del launcher de Google (2), que puede seguir activo para el selector de perfiles -->
+            <intent-filter android:priority="3">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- Salvapantallas "Reposo": reloj sobre la luz del tema (sustituye al Ambient mode) -->
+        <service
+            android:name=".Reposo"
+            android:exported="true"
+            android:label="Inicio · Reposo"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <!-- Salvapantallas "Calma" (Fire TV, lo configura firetv/instalar.sh): luz viva en 20 escenas que se turnan -->
+        <service
+            android:name=".Calma"
+            android:exported="true"
+            android:label="Inicio · Calma"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <!-- Portero (solo Fire TV, se activa por ADB): el botón Inicio abre Inicio aunque Fire OS no deje cambiar de launcher -->
+        <service
+            android:name=".Portero"
+            android:exported="true"
+            android:label="Inicio · Botón Inicio"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/portero" />
+        </service>
+    </application>
+</manifest>

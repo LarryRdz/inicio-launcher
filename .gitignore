@@ -1,0 +1,5 @@
+# Compilados y capturas locales
+out/
+# Clave de firma: no se publica (las actualizaciones firmadas solo las puede hacer su dueño)
+*.keystore
+*.jks
