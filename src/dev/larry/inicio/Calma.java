@@ -153,7 +153,8 @@ public class Calma extends DreamService {
                 shader[k] = new RadialGradient(0, 0, 1, col, pos, Shader.TileMode.CLAMP);
                 blob[k] = new Paint();
                 blob[k].setShader(shader[k]);
-                blob[k].setBlendMode(BlendMode.SCREEN);   // la luz se suma, nunca tapa
+                if (android.os.Build.VERSION.SDK_INT >= 29) blob[k].setBlendMode(BlendMode.SCREEN);   // la luz se suma, nunca tapa
+                else blob[k].setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN));
             }
             time.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
             time.setColor(Theme.white(0.9f));

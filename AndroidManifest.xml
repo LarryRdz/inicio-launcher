@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher "Inicio": sin permiso INTERNET a propósito (no puede descargar anuncios ni contenido). -->
+<!-- Launcher "Inicio": solo usa Internet para el clima de Órbita (Open-Meteo); nada de anuncios ni contenido descargado. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.larry.inicio">
     <!-- Solo almacenamiento: config y fondo en /sdcard/Inicio (editable por ADB y USB) -->
+    <!-- solo para el clima de la barra de Órbita (Open-Meteo); nada más usa la red -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-feature android:name="android.software.leanback" android:required="false" />

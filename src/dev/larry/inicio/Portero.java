@@ -22,6 +22,8 @@ import android.view.accessibility.AccessibilityNodeInfo;
  */
 public final class Portero extends AccessibilityService {
     static final String AMAZON = "com.amazon.tv.launcher";
+    /** Marca los intents del portero (Home los distingue de una pulsación de Inicio). */
+    static final String EXTRA = "dev.larry.inicio.portero";
     private static final String AMAZON_HOME = "com.amazon.tv.launcher.ui.HomeActivity_vNext";
     /** Comprobaciones tras cada aparición de Amazon (ms): al momento y luego mientras se asienta. */
     private static final long[] CHECKS = {0, 300, 800, 1600, 3000};
@@ -30,7 +32,19 @@ public final class Portero extends AccessibilityService {
     static long amazonUntil;
     private long opened;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable check = this::check;
+    private final Runnable check = () -> check(false);
+    private final Runnable checkStrict = () -> check(true);
+
+    /**
+     * Al enlazarse (arranque, o tras reinstalar Inicio) Amazon puede estar ya delante: reinstalar mata a Inicio
+     * y el sistema saca su launcher antes de que el portero vuelva, así que ese aviso se pierde y Amazon se
+     * quedaba hasta la siguiente pulsación. Aquí solo se actúa si el sistema confirma que Amazon es la ventana
+     * activa: sin ese dato no se abre nada (podría haber otra app delante).
+     */
+    @Override
+    protected void onServiceConnected() {
+        for (long delay : CHECKS) handler.postDelayed(checkStrict, delay);
+    }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
@@ -41,16 +55,16 @@ public final class Portero extends AccessibilityService {
         for (long delay : CHECKS) handler.postDelayed(check, delay);
     }
 
-    /** Si la ventana activa es el launcher de Amazon, abre Inicio. */
-    private void check() {
+    /** Si la ventana activa es el launcher de Amazon, abre Inicio. Con strict, solo si el sistema lo confirma. */
+    private void check(boolean strict) {
         if (SystemClock.uptimeMillis() < amazonUntil) return;
         String active = activePackage();
-        boolean amazon = active != null ? AMAZON.equals(active) : !Home.front;
+        boolean amazon = active != null ? AMAZON.equals(active) : !strict && !Home.front;
         if (!amazon) return;
         // varias comprobaciones seguidas con Amazon aún delante: no repetir la petición en el mismo instante
         if (SystemClock.uptimeMillis() - opened < 250) return;
         opened = SystemClock.uptimeMillis();
-        startActivity(new Intent(this, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        startActivity(new Intent(this, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA, true));
     }
 
     /** Paquete de la ventana activa según el sistema (null si no se sabe). */

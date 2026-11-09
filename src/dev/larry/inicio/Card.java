@@ -43,7 +43,7 @@ final class Card extends View {
     private int radius;
     private final float d;
     private final RectF body = new RectF(), rimRect = new RectF();
-    static final float FOCUS_SCALE = 1.09f;
+    static final float FOCUS_SCALE = 1.045f;
     private String captionText;
     private final Paint bannerPaint, glassPaint, rimPaint, sheenPaint, glowPaint, movePaint;
     private final TextPaint captionPaint, innerPaint;

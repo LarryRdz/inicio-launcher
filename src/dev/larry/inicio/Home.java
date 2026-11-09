@@ -25,6 +25,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -103,6 +104,7 @@ public class Home extends Activity {
 
     private Config cfg;
     private String cfgRaw;   // contenido del archivo tal como se cargó/guardó por última vez
+    private long cfgMod = -1, cfgLen = -1;   // fecha y tamaño del archivo la última vez que se leyó
     private Theme theme;
     private FrameLayout root;
     private ScrollView scroll;
@@ -121,7 +123,9 @@ public class Home extends Activity {
     private int screenW, screenH;
     private Ambient ambient;
     private Light light;
-    private Filo filo;   // solo con "estilo": "unaluz"
+    private Fondo fondo;
+    private Orbita orbita;   // solo con la distribución Órbita
+    private Barra barra;
     private final Map<String, Light.Glow> glows = new HashMap<>();
     private Scan scan;
     private String lastFocusKey;
@@ -166,18 +170,32 @@ public class Home extends Activity {
         // luz del estilo Ambilight: detrás de las tarjetas, delante del fondo
         light = new Light(this);
         root.addView(light, 0, new FrameLayout.LayoutParams(-1, -1));
+        // fondo animado del estilo Ambilight: detrás de la luz
+        fondo = new Fondo(this);
+        // capa propia: los fotogramas del reloj la reutilizan en vez de repintar los degradados (sin GPU sería una capa
+        // por software a pantalla completa, peor que nada)
+        if (cfg.gpu) fondo.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        root.addView(fondo, 0, new FrameLayout.LayoutParams(-1, -1));
         scan = new Scan(this);
         root.addView(scan, new FrameLayout.LayoutParams(-1, -1));
-        if (cfg.gpu && cfg.ambient) {
+        if (cfg.gpu && cfg.ambient && !cfg.ambilight()) {   // en Ambilight y Órbita nunca se enciende
             ambient = new Ambient(this);
             root.addView(ambient, 0, new FrameLayout.LayoutParams(-1, -1));
         }
         setContentView(root);
         root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
+            // giro continuo de Órbita: el foco lo tiene un momento el anillo; no es ir a la cabecera
+            if (now != null && now == orbita) return;
+            // diagnóstico (raro y barato): quién saca el foco del carrusel de Órbita, con la pila de llamadas
+            if (orbita != null && was instanceof Card && now != null && !(now instanceof Card))
+                android.util.Log.i("InicioFoco", "foco de una tarjeta a " + now.getClass().getSimpleName(), new Throwable());
             dimRows(now, true);
             if (ambient != null && !(now instanceof Card) && sheet == null) ambient.to(0, 0, theme.accent, false);
             // foco en la cabecera: la luz se queda encendida, pero baja
-            if (cfg.ambilight() && !(now instanceof Card) && now != null && sheet == null) light.setLevel(0.35f, cfg.animations);
+            if (cfg.ambilight() && !(now instanceof Card) && now != null && sheet == null) {
+                light.setLevel(0.35f, cfg.animations);
+                if (orbita != null) orbita.poolLevel(0.45f, cfg.animations);
+            }
         });
 
         IntentFilter f = new IntentFilter();
@@ -216,6 +234,7 @@ public class Home extends Activity {
         if (!built) build(resumeFocus);
         if (wasStopped) {
             wasStopped = false;
+            fondo.siguiente();   // cada vuelta a Inicio, otro fondo
             if (cfg.animations && cfg.gpu) {
                 prepareEntrance();
                 entrancePending = true;
@@ -240,6 +259,8 @@ public class Home extends Activity {
         super.onResume();
         front = true;
         handler.post(() -> visible = true);   // después de onNewIntent de este mismo regreso
+        if (barra != null) barra.memoria();
+        pedirClima();
         if (built && sheet == null && configChangedOnDisk()) build(currentKey());
         // «Una luz»: si al volver ha cambiado el momento del día, la pared (y la luz) se repintan
         else if (built && sheet == null && Identidad.activa && cfg.ambilight()
@@ -293,7 +314,13 @@ public class Home extends Activity {
         backdropKey = null;
         root.setBackground(null);
         homeBg = null;
-        if (dropBanners) bannerCache.clear();
+        orbita = null;     // Órbita guarda los suelos (reflejos) y la barra; se rehacen al volver
+        barra = null;
+        dimmedFor = null;
+        if (dropBanners) {
+            bannerCache.clear();
+            ambiBg = null;   // la pared de Ambilight (~8 MB) se vuelve a pintar al volver
+        }
         if (cfg.gpu) handler.post(Home::trimGraphics);
     }
 
@@ -316,6 +343,7 @@ public class Home extends Activity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         unregisterReceiver(packages);
         super.onDestroy();
     }
@@ -326,6 +354,8 @@ public class Home extends Activity {
         // Home desde otra app: se vuelve a la app que se abrió (lo hace onStart). Home estando ya en
         // Inicio: cerrar lo que haya abierto y volver arriba, a la primera app.
         if (!visible) return;
+        // las comprobaciones repetidas del Portero pueden llegar con Inicio ya delante: no es una pulsación de Inicio
+        if (intent != null && intent.getBooleanExtra(Portero.EXTRA, false)) return;
         if (sheet != null) sheet.close(true);
         if (moving != null) endMove();
         if (cfg.animations) animateScroll(0); else scroll.scrollTo(0, 0);
@@ -383,6 +413,11 @@ public class Home extends Activity {
 
     /** Se compara el contenido (no la fecha: adb push conserva la fecha del PC). Recarga si cambió. */
     private boolean configChangedOnDisk() {
+        // leer /sdcard en el hilo principal cuesta (FUSE): solo si cambió la fecha o el tamaño del archivo
+        long mod = cfg.file.lastModified(), len = cfg.file.length();
+        if (mod == cfgMod && len == cfgLen) return false;
+        cfgMod = mod;
+        cfgLen = len;
         String now = Config.read(cfg.file);
         if (now == null || now.equals(cfgRaw)) return false;
         loadConfig();
@@ -421,10 +456,14 @@ public class Home extends Activity {
         android.graphics.drawable.Drawable bgd = bd != null ? new Backdrop.Drawable(bd, false)   // el grano ya va dentro
                 : new android.graphics.drawable.ColorDrawable(theme.base1 | 0xFF000000);
         if (cfg.ambilight()) bgd = ambilightBackground();
+        fondo.setVisibility(cfg.ambilight() && cfg.animations ? View.VISIBLE : View.GONE);
         if (homeBg != null) homeBg = bgd; else root.setBackground(bgd);   // con el menú tapándolo, se guarda para después
         focusTargets.clear();
         rowViews.clear();
         dimmedFor = null;
+        Orbita before = orbita;   // al reconstruir a la vista, el charco nuevo nace como estaba (no se apaga y vuelve)
+        orbita = null;
+        barra = null;
         Set<String> used = new HashSet<>();
 
         col = new LinearLayout(this);
@@ -434,7 +473,9 @@ public class Home extends Activity {
         col.setPadding(0, 0, 0, dp(72));
         col.addView(header());
         if (!cfg.ambilight()) light.setLevel(0, false);
-        if (cfg.ambilight()) {
+        if (cfg.orbita()) {
+            orbitaView(cfg.allApps(), used);
+        } else if (cfg.ambilight()) {
             ambilightView(cfg.allApps(), used);
         } else if (cfg.grid()) {
             gridView(cfg.allApps(), used);
@@ -445,11 +486,14 @@ public class Home extends Activity {
             }
         }
         bannerCache.keySet().retainAll(used);
+        if (orbita != null && before != null) orbita.poolFrom(before);
 
         linkHeader();
         scroll.removeAllViews();
         scroll.addView(col, new ViewGroup.LayoutParams(-1, -2));
         built = true;
+        // reconstruida después de onStart (cambio en onResume): las tarjetas nuevas nacen ocultas para la entrada
+        if (entrancePending && cfg.ambilight()) prepareEntrance();
         focusFirst(focusKey);
     }
 
@@ -481,24 +525,19 @@ public class Home extends Activity {
             date.setTextColor(Theme.white(0.52f));
             date.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             date.setPadding(dp(4), dp(6), 0, 0);
-            clock.addView(time);
             if ("unaluz".equals(cfg.estilo)) {
-                // «Una luz»: blanco cálido de la hora y, entre hora y fecha, el filo con el color de la app
+                // «Una luz»: reloj de tarjetas con segundos, en el blanco cálido del momento del día
                 float hr = Identidad.hora();
-                time.setTextColor(Identidad.blanco(hr, 0.96f));
-                time.setShadowLayer(0, 0, 0, 0);
-                time.setFontFeatureSettings("tnum");   // cifras de ancho fijo: la hora no baila
+                clock.addView(new Flip(this, Identidad.blanco(hr, 0.96f)));
                 date.setTextColor(Identidad.blanco(hr, 0.52f));
-                date.setPadding(dp(4), dp(4), 0, 0);
-                filo = new Filo(this, time);
-                clock.addView(filo, new LinearLayout.LayoutParams(-1, dp(12)));
+                date.setPadding(cfg.orbita() ? 0 : dp(2), dp(14), 0, 0);
+                date.setGravity(cfg.orbita() ? Gravity.CENTER_HORIZONTAL : Gravity.START);
             } else {
-                filo = null;
+                clock.addView(time);
             }
             clock.addView(date);
         }
-        h.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
-
+        if (cfg.orbita()) clock.setGravity(Gravity.CENTER_HORIZONTAL);
         GlassButton.filo = "unaluz".equals(cfg.estilo);
         GlassButton tune = new GlassButton(this, GlassButton.GLYPH_TUNE, "Personalizar", cfg.animations && cfg.gpu);
         tune.setOnClickListener(v -> openSettings());
@@ -506,16 +545,44 @@ public class Home extends Activity {
         gear.setOnClickListener(v -> launch(systemSettings()));
         focusTargets.put("btn:tune", tune);
         focusTargets.put("btn:gear", gear);
+        // la cabecera es una fila cerrada: ← en el primero, → en el último y ↑ se quedan donde están (la búsqueda
+        // automática de Android bajaba a una tarjeta, que está a la izquierda y abajo); ↓ lo fija quien monta las apps
+        tune.setId(View.generateViewId());
+        gear.setId(View.generateViewId());
+        tune.setNextFocusLeftId(tune.getId());
+        tune.setNextFocusRightId(gear.getId());
+        tune.setNextFocusUpId(tune.getId());
+        gear.setNextFocusLeftId(tune.getId());
+        gear.setNextFocusRightId(gear.getId());
+        gear.setNextFocusUpId(gear.getId());
+        View btns;
         if (cfg.ambilight()) {
             // foco líquido: el círculo fluye de un botón a otro como una gota
             Goo goo = new Goo(this);
             goo.add(tune);
             goo.add(gear);
-            h.addView(goo);
+            btns = goo;
         } else {
-            h.addView(tune);
-            h.addView(gear);
+            LinearLayout b = new LinearLayout(this);
+            b.addView(tune);
+            b.addView(gear);
+            btns = b;
         }
+        if (cfg.orbita()) {
+            // Órbita: reloj y fecha centrados arriba; los botones, arriba a la derecha
+            FrameLayout f = new FrameLayout(this);
+            f.setClipChildren(false);
+            f.setPadding(0, dp(30), 0, dp(4));
+            clock.setGravity(Gravity.CENTER_HORIZONTAL);
+            f.addView(clock, new FrameLayout.LayoutParams(-1, -2));
+            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            bl.rightMargin = dp(MARGIN - 6);
+            bl.topMargin = dp(6);
+            f.addView(btns, bl);
+            return f;
+        }
+        h.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
+        h.addView(btns);
         return h;
     }
 
@@ -572,7 +639,8 @@ public class Home extends Activity {
         }
     }
 
-    private static final int AMBI_W = 176, AMBI_GAP = 30, AMBI_COLS = 5, AMBI_MARGIN = 64;   // dp
+    private static final int AMBI_W = 240, AMBI_GAP = 24, AMBI_COLS = 4, AMBI_MARGIN = MARGIN;   // dp (margen alineado con el reloj)
+    private static final int AMBI_GAP_V = 56, AMBI_BELOW = 40;   // dp: entre líneas y bajo la última (nombre)
 
     private static Bitmap ambiBg;
 
@@ -591,7 +659,7 @@ public class Home extends Activity {
     }
 
     /**
-     * Ambilight: tarjetas grandes en una fila centrada (hasta 5 por línea), con aire alrededor para la
+     * Ambilight: tarjetas grandes en una fila centrada (hasta 4 por línea), con aire alrededor para la
      * luz, y el nombre bajo la tarjeta con foco (lo dibuja {@link Light}).
      */
     private void ambilightView(List<String> pkgs, Set<String> used) {
@@ -599,9 +667,20 @@ public class Home extends Activity {
         for (String pkg : pkgs) { App a = apps.get(pkg); if (a != null) list.add(a); }
         Track line = null;
         int perLine = Math.max(1, Math.min(AMBI_COLS, list.size()));
-        // tarjetas grandes, pero la línea siempre cabe con margen (con 5 apps se reducen un poco)
+        // tarjetas grandes, pero la línea siempre cabe con margen (con 4 apps se reducen un poco)
         int avail = screenW - dp(AMBI_MARGIN * 2);
-        int w = Math.min(dp(AMBI_W), (avail - dp(AMBI_GAP) * (perLine - 1)) / perLine), h = Math.round(w * 9f / 16f);
+        int w = Math.min(dp(AMBI_W), (avail - dp(AMBI_GAP) * (perLine - 1)) / perLine);
+        // en vertical, las líneas se centran en el hueco bajo la cabecera; si no caben, se encogen
+        View header = col.getChildAt(0);
+        header.measure(View.MeasureSpec.makeMeasureSpec(screenW, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int lines = (list.size() + perLine - 1) / perLine, gapV = dp(AMBI_GAP_V), below = dp(AMBI_BELOW);
+        int availH = screenH - header.getMeasuredHeight() - below;
+        int maxH = (availH - dp(16) * 2 - gapV * (lines - 1)) / Math.max(1, lines);
+        w = Math.max(dp(80), Math.min(w, Math.round(maxH * 16f / 9f)));
+        int h = Math.round(w * 9f / 16f);
+        int top = Math.max(dp(16), (availH - lines * h - gapV * (lines - 1)) / 2);
+        col.setPadding(0, 0, 0, below);
         for (int n = 0; n < list.size(); n++) {
             Card c = makeCard(list.get(n), w, h, used);
             if (n % perLine == 0) {
@@ -610,14 +689,16 @@ public class Home extends Activity {
                 int lineW = count * w + (count - 1) * dp(AMBI_GAP);
                 line.setPadding((screenW - lineW) / 2 - c.padX(), 0, 0, 0);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                // primera línea a media altura; las siguientes, con sitio para la barra y el nombre
-                lp.topMargin = n == 0 ? dp(112) : dp(74) - c.padTop() - c.padBottom();
+                // las siguientes, con sitio para la barra y el nombre
+                lp.topMargin = (n == 0 ? top : gapV) - c.padTop() - (n == 0 ? 0 : c.padBottom());
                 col.addView(line, lp);
                 rowViews.add(line);
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             if (n % perLine != perLine - 1) lp.rightMargin = dp(AMBI_GAP) - c.padX() * 2;
             line.addView(c, lp);
+            // el halo de la última línea ya ocupa parte del hueco de abajo: que no sobre nada para desplazarse
+            if (n == list.size() - 1) col.setPadding(0, 0, 0, Math.max(0, below - c.padBottom()));
         }
     }
 
@@ -627,6 +708,68 @@ public class Home extends Activity {
         List<Card> out = new ArrayList<>();
         for (View r : rowViews) collectCards(r, out);
         return out;
+    }
+
+    private static final int ORBITA_W = 320, ORBITA_H = 180, ORBITA_CY = 290;   // dp: tarjeta central y su centro en pantalla
+
+    /**
+     * Órbita: carrusel con la app con foco en el centro (ver {@link Orbita}) y, abajo, la barra con la
+     * memoria y el clima. Todo cabe en la pantalla: nada se desplaza.
+     */
+    private void orbitaView(List<String> pkgs, Set<String> used) {
+        col.setPadding(0, 0, 0, 0);
+        View header = col.getChildAt(0);
+        header.measure(View.MeasureSpec.makeMeasureSpec(screenW, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int hh = header.getMeasuredHeight();
+        FrameLayout stage = new FrameLayout(this);
+        stage.setClipChildren(false);
+        orbita = new Orbita(this, dp(ORBITA_CY) - hh);
+        int w = dp(ORBITA_W), h = dp(ORBITA_H);
+        List<App> list = new ArrayList<>();
+        for (String pkg : pkgs) { App a = apps.get(pkg); if (a != null) list.add(a); }
+        // anillo sin fin: cada app va dos veces (la original y una copia visual) para que siempre haya vecinos
+        Map<String, Card> primary = new HashMap<>();
+        for (App a : list) {
+            Card c = makeCard(a, w, h, used);
+            primary.put(a.pkg, c);
+            orbita.add(c, true, bannerCache.get(a.pkg + "@" + w + "x" + h), w, h);
+        }
+        if (list.size() > 1) {
+            for (App a : list) {
+                Card copia = makeCard(a, w, h, used);
+                orbita.add(copia, false, bannerCache.get(a.pkg + "@" + w + "x" + h), w, h);
+            }
+            // makeCard registra cada tarjeta en focusTargets: la clave vuelve a apuntar a la original
+            for (App a : list) focusTargets.put("app:" + a.pkg, primary.get(a.pkg));
+        }
+        View tune = focusTargets.get("btn:tune");
+        orbita.setOnCenter(card -> {
+            // arriba, a los botones; desde los botones, abajo vuelve a la app del centro
+            if (card.getId() == View.NO_ID) card.setId(View.generateViewId());
+            if (tune != null) {
+                if (tune.getId() == View.NO_ID) tune.setId(View.generateViewId());
+                card.setNextFocusUpId(tune.getId());
+            }
+            for (String k : new String[]{"btn:tune", "btn:gear"}) {
+                View b = focusTargets.get(k);
+                if (b != null) b.setNextFocusDownId(card.getId());
+            }
+        });
+        stage.addView(orbita, new FrameLayout.LayoutParams(-1, -1));
+        barra = new Barra(this, Identidad.activa ? Identidad.blanco(Identidad.hora()) : Theme.white(1f));
+        barra.setPadding(dp(MARGIN), 0, dp(MARGIN), dp(26));
+        barra.clima(Clima.guardado(this, cfg.ciudad));
+        stage.addView(barra, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        col.addView(stage, new LinearLayout.LayoutParams(-1, screenH - hh));
+        rowViews.add(stage);
+        pedirClima();
+    }
+
+    /** Pide el clima si lo guardado es viejo (como mucho, una vez cada 30 minutos). */
+    private void pedirClima() {
+        if (barra == null || cfg.ciudad.isEmpty()) return;
+        Clima.actualizar(this, cfg.ciudad, d -> { if (barra != null) barra.clima(d); });
     }
 
     /** Lleva la luz Ambilight a la tarjeta (calcula su luz la primera vez). */
@@ -642,16 +785,21 @@ public class Home extends Activity {
                 src = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888);
                 if (a.icon != null) { a.icon.setBounds(14, 0, 50, 36); a.icon.draw(new Canvas(src)); }
             }
-            g = Light.Glow.make(src, body.width(), body.height(), dp(17), theme.accent);
+            g = Light.Glow.make(src, body.width(), body.height(), theme.accent);
             glows.put(k, g);
         }
         int[] p = new int[2], q = new int[2];
         card.getLocationInWindow(p);
         light.getLocationInWindow(q);
         float cx = p[0] - q[0] + body.centerX(), cy = p[1] - q[1] + body.centerY();
+        if (orbita != null) {
+            cx = light.getWidth() / 2f;
+            cy = dp(ORBITA_CY) - q[1];
+            orbita.poolColor(g.tone, cfg.animations);
+            orbita.poolLevel(1, cfg.animations);
+        }
         light.to(g, cx, cy, cfg.animations);
-        if (filo != null) filo.tint(g.tones[0], cfg.animations);
-        Identidad.ultimaLuz = g.tones[0] | 0xFF000000;
+        Identidad.ultimaLuz = g.tone | 0xFF000000;
     }
 
     private View rowView(Config.Row r, Set<String> used) {
@@ -719,6 +867,9 @@ public class Home extends Activity {
             if (a.banner != null) {
                 banner = rasterize(a.banner, Math.round(w * Card.FOCUS_SCALE), Math.round(h * Card.FOCUS_SCALE));
                 if (!glowCache.containsKey(a.pkg)) glowCache.put(a.pkg, Backdrop.dominant(banner, 0));
+                // el original (a máxima densidad, varios MB) ya no hace falta: si se vuelve a necesitar, se recarga
+                a.banner = null;
+                a.loaded = false;
             }
             bannerCache.put(bk, banner);
         }
@@ -857,6 +1008,11 @@ public class Home extends Activity {
 
     private void focusFirst(String key) {
         if (sheet != null) return;
+        // el anillo se centra ya, antes del primer fotograma (si no, se veía uno con la primera app en el centro)
+        if (orbita != null && col != null) {
+            View c = key != null ? focusTargets.get(key) : null;
+            if (c instanceof Card) orbita.centerOn((Card) c, false);
+        }
         handler.post(() -> {
             if (sheet != null || col == null) return;
             View v = key != null ? focusTargets.get(key) : null;
@@ -868,6 +1024,8 @@ public class Home extends Activity {
                     }
                 }
             }
+            if (orbita != null && !(v instanceof Card)) v = orbita.center();
+            if (orbita != null && v != null) orbita.centerOn((Card) v, false);
             if (v != null) v.requestFocus();
             dimRows(v, false);
         });
@@ -878,7 +1036,7 @@ public class Home extends Activity {
      * (los botones están a la derecha y el buscador de foco de Android no los alcanza solo).
      */
     private void linkHeader() {
-        if (rowViews.isEmpty()) return;
+        if (rowViews.isEmpty() || orbita != null) return;
         List<Card> first = new ArrayList<>();
         collectCards(rowViews.get(0), first);
         String[] keys = {"btn:tune", "btn:tune", "btn:gear"};
@@ -912,6 +1070,8 @@ public class Home extends Activity {
     /** Clave ("app:…" o "btn:…") de la vista con foco. */
     private String currentKey() {
         View f = getCurrentFocus();
+        // las copias del anillo de Órbita no están en focusTargets: su clave es la de la original
+        if (f instanceof Card) return ((Card) f).key;
         for (Map.Entry<String, View> e : focusTargets.entrySet()) if (e.getValue() == f) return e.getKey();
         return null;
     }
@@ -944,7 +1104,9 @@ public class Home extends Activity {
         int idx = col.indexOfChild(row);
         int max = Math.max(0, col.getHeight() - scroll.getHeight());
         int target;
-        if (cfg.grid()) {
+        if (cfg.ambilight()) {
+            target = 0;   // pantalla fija: todo cabe sin desplazarse
+        } else if (cfg.grid()) {
             // cuadrícula: solo se desplaza lo justo para ver la línea entera
             int y = scroll.getScrollY(), h = scroll.getHeight(), m = dp(40);
             target = idx <= 1 ? 0 : row.getTop() - m < y ? row.getTop() - m : row.getBottom() + m > y + h ? row.getBottom() + m - h : y;
@@ -996,10 +1158,13 @@ public class Home extends Activity {
         View header = col == null ? null : col.getChildAt(0);
         if (header != null) header.setAlpha(0.01f);
         if (cfg.ambilight()) {
-            light.resetFlare();
+            light.reset();
             light.setLevel(0, false);
             if (entranceAnim != null) entranceAnim.cancel();
-            for (Card c : ambiCards()) c.setEntrance(0f, dp(16));
+            for (Card c : ambiCards()) {
+                c.setEntrance(0f, dp(16));
+                if (orbita != null) orbita.floorAlpha(c, 0f);
+            }
             return;
         }
         final android.graphics.Rect hidden = new android.graphics.Rect(-10000, -10000, 10000, 0);
@@ -1013,7 +1178,8 @@ public class Home extends Activity {
         if (cfg.ambilight()) {
             // las tarjetas se encienden de izquierda a derecha y la luz llega detrás
             if (header != null) header.animate().alpha(1f).setDuration(Motion.LONG).setInterpolator(Motion.FADE).start();
-            final List<Card> cards = ambiCards();
+            // en Órbita, de la central hacia fuera; el suelo de cada tarjeta se funde con ella
+            final List<Card> cards = orbita != null ? orbita.entranceOrder() : ambiCards();
             final long step = 45, dur = 480, total = dur + step * Math.max(0, cards.size() - 1);
             entranceAnim = ValueAnimator.ofFloat(0, total);
             entranceAnim.setDuration(total);
@@ -1022,11 +1188,14 @@ public class Home extends Activity {
                 float ms = (float) an.getAnimatedValue();
                 for (int i = 0; i < cards.size(); i++) {
                     float t = Motion.clamp01((ms - step * i) / dur);
-                    cards.get(i).setEntrance(Motion.FADE.getInterpolation(t), dp(16) * (1 - Motion.ENTER.getInterpolation(t)));
+                    float a = Motion.FADE.getInterpolation(t);
+                    cards.get(i).setEntrance(a, dp(16) * (1 - Motion.ENTER.getInterpolation(t)));
+                    if (orbita != null) orbita.floorAlpha(cards.get(i), a);
                 }
             });
             entranceAnim.start();
-            handler.postDelayed(() -> { if (getCurrentFocus() instanceof Card) light.setLevel(1, true); }, 140);
+            // con el foco en la cabecera (al volver de Ajustes) la luz se queda baja, no apagada
+            handler.postDelayed(() -> light.setLevel(getCurrentFocus() instanceof Card ? 1 : 0.35f, true), 140);
             return;
         }
         if (col == null || rowViews.isEmpty() || scan == null) {
@@ -1077,6 +1246,16 @@ public class Home extends Activity {
         Config.Row r = cfg.rowOf(moving);
         if (r == null) return;
         int i = r.apps.indexOf(moving);
+        if (cfg.orbita()) {
+            // en el anillo solo hay izquierda y derecha, y no tiene extremos: da la vuelta
+            int n = r.apps.size();
+            if (dx == 0 || n < 2) return;
+            int j = ((i + dx) % n + n) % n;
+            r.apps.remove(i);
+            r.apps.add(j, moving);
+            build("app:" + moving);
+            return;
+        }
         if (cfg.grid()) {
             int j = i + dx + dy * gridColumns();
             if (j < 0 || j >= r.apps.size()) return;
@@ -1151,8 +1330,8 @@ public class Home extends Activity {
             return;
         }
         if (v instanceof Card) ((Card) v).pulse();
-        if (cfg.ambilight()) light.flare();
-        float s = v.getScaleX();
+        // vuelve a la escala de foco (al pulsar, la tarjeta puede estar aún a medio crecer)
+        float s = v instanceof Card && v.isFocused() ? Card.FOCUS_SCALE : v.getScaleX();
         v.animate().scaleX(s * 0.95f).scaleY(s * 0.95f).setDuration(80).setInterpolator(Motion.EXIT).withEndAction(() ->
                 v.animate().scaleX(s).scaleY(s).setDuration(220).setInterpolator(Motion.ENTER).start()).start();
         handler.postDelayed(then, 150);
@@ -1254,6 +1433,8 @@ public class Home extends Activity {
         int vis = covered ? View.INVISIBLE : View.VISIBLE;
         scroll.setVisibility(vis);
         if (ambient != null) ambient.setVisibility(vis);
+        if (fondo != null) fondo.setVisibility(vis);   // tapados por el menú: que no sigan animándose
+        if (light != null) light.setVisibility(vis);
         if (covered) {
             homeBg = root.getBackground();
             root.setBackground(null);
@@ -1299,8 +1480,8 @@ public class Home extends Activity {
         return new Sheet.Page("Personalizar")
                 .nav("Tema", () -> theme.name, () -> sheet.push(themePage()))
                 .nav("Fondo", () -> "image".equals(cfg.wallpaper) ? "Imagen" : "Generado", () -> sheet.push(wallpaperPage()))
-                .nav("Distribución", () -> cfg.ambilight() ? "Ambilight" : cfg.grid() ? "Cuadrícula" : "Filas", () -> sheet.push(choicePage(
-                        "Distribución", new String[]{"ambilight", "grid", "rows"}, new String[]{"Ambilight (fila centrada con luz)", "Cuadrícula (sin categorías)", "Filas por categorías"},
+                .nav("Distribución", () -> cfg.orbita() ? "Órbita" : cfg.ambilight() ? "Ambilight" : cfg.grid() ? "Cuadrícula" : "Filas", () -> sheet.push(choicePage(
+                        "Distribución", new String[]{"orbita", "ambilight", "grid", "rows"}, new String[]{"Órbita (carrusel centrado con luz)", "Ambilight (fila centrada con luz)", "Cuadrícula (sin categorías)", "Filas por categorías"},
                         () -> cfg.layout, v -> cfg.layout = v)))
                 .nav("Tamaño de tarjetas", () -> nameOf(Config.SIZES, Config.SIZE_NAMES, cfg.cardSize), () -> sheet.push(choicePage(
                         "Tamaño de tarjetas", Config.SIZES, Config.SIZE_NAMES, () -> cfg.cardSize, v -> cfg.cardSize = v)))
@@ -1423,8 +1604,8 @@ public class Home extends Activity {
     private Sheet.Page aboutPage() {
         long mb = Math.round(Debug.getPss() / 1024.0);
         return new Sheet.Page("Inicio")
-                .caption("Launcher ligero hecho a medida. No tiene permiso de Internet: no puede mostrar "
-                        + "anuncios, recomendaciones ni descargar nada.\n\n"
+                .caption("Launcher ligero hecho a medida. Solo usa Internet para el clima de Órbita (Open-Meteo): "
+                        + "no muestra anuncios ni recomendaciones.\n\n"
                         + "Memoria en uso: " + mb + " MB\n"
                         + "Gráficos: " + (cfg.gpu ? "GPU (modo fluido)" : "CPU (ahorro)") + "\n"
                         + "Configuración: " + cfg.file.getPath())

@@ -46,9 +46,10 @@ final class Config {
     String cardSize = "m";
     String captions = "focus";
     String reflections = "subtle";
-    String layout = "grid";               // "grid" (cuadrícula sin categorías) o "rows" (filas)
+    String layout = "grid";               // "grid" (cuadrícula sin categorías), "rows" (filas), "ambilight" u "orbita"
     boolean showClock = true;
     String estilo = "";                   // "unaluz": identidad «Una luz» (solo Fire TV; vacío = como siempre)
+    String ciudad = "";                   // clima de la barra de Órbita (vacío = sin clima; se pone en config.json)
     boolean animations = true;
     boolean gpu = true;
     boolean ambient = false;
@@ -116,6 +117,7 @@ final class Config {
         layout = o.optString("layout", layout);
         showClock = o.optBoolean("showClock", showClock);
         estilo = o.optString("estilo", estilo);
+        ciudad = o.optString("ciudad", ciudad);
         animations = o.optBoolean("animations", animations);
         ambient = o.optBoolean("ambient", ambient);
         gpu = version < 2 || o.optBoolean("gpu", gpu);   // en 1.0 la CPU era el valor por defecto
@@ -164,6 +166,7 @@ final class Config {
             o.put("reflections", reflections);
             o.put("layout", layout);
             if (!estilo.isEmpty()) o.put("estilo", estilo);
+            o.put("ciudad", ciudad);
             o.put("captions", captions);
             o.put("showClock", showClock);
             o.put("animations", animations);
@@ -224,8 +227,11 @@ final class Config {
 
     boolean grid() { return !"rows".equals(layout); }
 
-    /** Estilo Ambilight: una fila centrada y la luz de la app con foco (ver {@link Light}). */
-    boolean ambilight() { return "ambilight".equals(layout); }
+    /** Estilo Ambilight: una fila centrada y la luz de la app con foco (ver {@link Light}). Órbita lo hereda. */
+    boolean ambilight() { return "ambilight".equals(layout) || orbita(); }
+
+    /** Órbita: carrusel con la app con foco en el centro (ver {@link Orbita}). */
+    boolean orbita() { return "orbita".equals(layout); }
 
     /** Todas las apps visibles en orden (la cuadrícula es una sola lista). */
     List<String> allApps() {

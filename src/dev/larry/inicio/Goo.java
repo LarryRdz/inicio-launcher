@@ -75,8 +75,17 @@ final class Goo extends LinearLayout {
 
     /** Lleva el líquido al botón (null: se recoge y desaparece). */
     private void go(GlassButton target) {
+        // a mitad de un viaje entre los dos botones: seguirlo o deshacerlo desde donde está (antes volvía a empezar
+        // desde un extremo y el líquido que iba por el camino desaparecía de golpe)
+        if (from != null && to != null && t < 1 && target != null && (target == to || target == from)) {
+            flow(target == to ? 1 : 0);
+            return;
+        }
         GlassButton here = t >= 0.5f ? to : from;
         if (target == here && t >= 1) return;
+        // el botón que se abandona recupera su icono claro (si no, se quedaba a medio oscurecer)
+        if (from != null && from != here) from.setCover(0);
+        if (to != null && to != here) to.setCover(0);
         if (anim != null) anim.cancel();
         from = here;
         to = target;
@@ -85,6 +94,27 @@ final class Goo extends LinearLayout {
         anim.setDuration(from != null && to != null ? FLOW_MS : POP_MS);
         anim.setInterpolator(null);
         anim.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); });
+        anim.start();
+    }
+
+    /** Lleva el viaje en curso hasta end (1: llega al destino; 0: vuelve al origen) desde donde esté. */
+    private void flow(float end) {
+        if (anim != null) anim.cancel();
+        anim = ValueAnimator.ofFloat(t, end);
+        anim.setDuration(Math.max(1, (long) (FLOW_MS * Math.abs(end - t))));
+        anim.setInterpolator(null);
+        anim.addUpdateListener(a -> {
+            t = (float) a.getAnimatedValue();
+            if (t <= 0) {
+                // de vuelta en el origen: queda en reposo allí
+                GlassButton gone = to;
+                to = from;
+                from = null;
+                t = 1;
+                if (gone != null) gone.setCover(0);
+            }
+            invalidate();
+        });
         anim.start();
     }
 
