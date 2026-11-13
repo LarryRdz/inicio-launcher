@@ -210,14 +210,16 @@ final class Backdrop {
      * Banners grises o negros (sin color claro) devuelven el acento del tema.
      */
     static int dominant(Bitmap banner, int fallback) {
-        Bitmap s = Bitmap.createScaledBitmap(banner, 16, 9, true);
+        // 32×18: a 16×9 un logo de color pequeño sobre fondo oscuro (RTVE) se diluía y caía en el color por defecto
+        Bitmap s = Bitmap.createScaledBitmap(banner, 32, 18, true);
         float[] hsv = new float[3];
         double x = 0, y = 0, wsum = 0, sat = 0, val = 0;
-        for (int i = 0; i < 16; i++) {
-            for (int j = 0; j < 9; j++) {
+        for (int i = 0; i < 32; i++) {
+            for (int j = 0; j < 18; j++) {
                 int c = s.getPixel(i, j);
                 if ((c >>> 24) < 128) continue;
                 Color.colorToHSV(c, hsv);
+                if (hsv[2] < 0.12f) continue;   // el negro del fondo no cuenta (su tono es ruido)
                 double wt = hsv[1] * hsv[1] * hsv[2];
                 double rad = Math.toRadians(hsv[0]);
                 x += Math.cos(rad) * wt;
@@ -228,7 +230,7 @@ final class Backdrop {
             }
         }
         if (s != banner) s.recycle();
-        if (wsum < 3) return fallback;
+        if (wsum < 12) return fallback;   // el mismo umbral de antes, para 4 veces más muestras
         float hue = (float) ((Math.toDegrees(Math.atan2(y, x)) + 360) % 360);
         float sv = (float) Math.max(0.45, Math.min(0.85, sat / wsum * 1.1));
         float vv = (float) Math.max(0.80, Math.min(1.0, val / wsum * 1.15));

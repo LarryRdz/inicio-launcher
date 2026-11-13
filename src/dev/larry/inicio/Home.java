@@ -530,7 +530,7 @@ public class Home extends Activity {
                 float hr = Identidad.hora();
                 clock.addView(new Flip(this, Identidad.blanco(hr, 0.96f)));
                 date.setTextColor(Identidad.blanco(hr, 0.52f));
-                date.setPadding(cfg.orbita() ? 0 : dp(2), dp(14), 0, 0);
+                date.setPadding(cfg.orbita() ? 0 : dp(2), dp(11), 0, 0);   // bajo la línea de los segundos (maqueta B)
                 date.setGravity(cfg.orbita() ? Gravity.CENTER_HORIZONTAL : Gravity.START);
             } else {
                 clock.addView(time);

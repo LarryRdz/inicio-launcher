@@ -17,15 +17,15 @@ import java.util.Locale;
 
 /**
  * Barra de estado de Órbita, abajo: la memoria a la izquierda y el clima a la derecha. Etiquetas
- * pequeñas y apagadas, la temperatura en el mismo trazo fino que el reloj. Sin datos de clima, ese
- * lado no se ve.
+ * pequeñas y apagadas, la temperatura en el mismo trazo fino que el reloj. Cada etiqueta va centrada sobre
+ * su línea, y las dos líneas a la misma altura. Sin datos de clima, ese lado no se ve.
  */
 final class Barra extends LinearLayout {
 
     private final float d;
     private final int ink;
     private final Medidor medidor;
-    private final TextView memoria, lugar, temp, estado, extremos;
+    private final TextView memoria, lugar, temp, estado;
     private final Icono icono;
     private final LinearLayout clima;
 
@@ -34,41 +34,42 @@ final class Barra extends LinearLayout {
         d = ctx.getResources().getDisplayMetrics().density;
         this.ink = ink;
         setOrientation(HORIZONTAL);
-        setGravity(Gravity.BOTTOM);
+        setGravity(Gravity.TOP);   // las dos etiquetas en la misma línea
 
         LinearLayout izq = new LinearLayout(ctx);
         izq.setOrientation(VERTICAL);
+        izq.setGravity(Gravity.CENTER_HORIZONTAL);
         izq.addView(etiqueta("Memoria"));
         LinearLayout fila = new LinearLayout(ctx);
-        fila.setGravity(Gravity.CENTER_VERTICAL);
-        fila.setPadding(0, dp(5), 0, 0);
+        fila.setGravity(Gravity.CENTER);
+        fila.setPadding(0, dp(4), 0, 0);
+        fila.setMinimumHeight(dp(30));   // mismo alto que la línea del clima: los dos datos a la misma altura
         medidor = new Medidor(ctx);
         fila.addView(medidor, new LayoutParams(dp(70), dp(3)));
         memoria = texto(12, 0.62f, "sans-serif");
         memoria.setPadding(dp(8), 0, 0, 0);
         fila.addView(memoria);
         izq.addView(fila);
-        addView(izq, new LayoutParams(0, -2, 1));
+        // la memoria a la izquierda, con su ancho justo (la etiqueta centrada sobre su línea)
+        addView(izq, new LayoutParams(-2, -2));
+        addView(new View(ctx), new LayoutParams(0, 0, 1));
 
         clima = new LinearLayout(ctx);
         clima.setOrientation(VERTICAL);
-        clima.setGravity(Gravity.END);
+        clima.setGravity(Gravity.CENTER_HORIZONTAL);
         lugar = etiqueta("Clima");
         clima.addView(lugar);
         LinearLayout fc = new LinearLayout(ctx);
-        fc.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        fc.setPadding(0, dp(2), 0, 0);
+        fc.setGravity(Gravity.CENTER);
+        fc.setPadding(0, dp(4), 0, 0);
+        fc.setMinimumHeight(dp(30));
         icono = new Icono(ctx);
         fc.addView(icono, new LayoutParams(dp(18), dp(18)));
         temp = texto(22, 1f, "sans-serif-thin");
         temp.setPadding(dp(10), 0, dp(10), 0);
         estado = texto(12, 0.62f, "sans-serif");
-        extremos = texto(11, 0.55f, "sans-serif");
-        extremos.setLetterSpacing(0.09f);
-        extremos.setPadding(dp(10), 0, 0, 0);
         fc.addView(temp);
         fc.addView(estado);
-        fc.addView(extremos);
         clima.addView(fc);
         clima.setVisibility(GONE);
         addView(clima, new LayoutParams(-2, -2));
@@ -82,6 +83,7 @@ final class Barra extends LinearLayout {
         t.setText(s);
         t.setAllCaps(true);
         t.setLetterSpacing(0.14f);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);   // ocupa el ancho del bloque: el texto, centrado sobre su línea
         return t;
     }
 
@@ -111,7 +113,6 @@ final class Barra extends LinearLayout {
         lugar.setText("Clima · " + c.ciudad);
         temp.setText(Math.round(c.temp) + "°");
         estado.setText(Clima.texto(c.code));
-        extremos.setText(Math.round(c.max) + "° · " + Math.round(c.min) + "°");
         icono.set(Clima.icono(c.code, c.dia));
         clima.setVisibility(VISIBLE);
     }

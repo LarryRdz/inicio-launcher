@@ -69,6 +69,14 @@ final class Card extends View {
     private float glintT = -1, traceT = -1, ringT = -1;   // -1: en reposo
     private int glintDir = 1;                              // 1 izquierda→derecha, -1 al revés
     private ValueAnimator glintAnim, traceAnim, ringAnim, floatAnim;
+    // «Trazo» (Ambilight y Órbita; maqueta firetv/diseno/foco/propuesta-2.html): una luz recorre una vez el contorno, por
+    // fuera de la tarjeta, y deja un borde tenue; al pulsar, el contorno entero se enciende
+    private static final float EDGE_OUT = 4.25f, EDGE_W = 1.5f;   // px reales: a 5 px de la tarjeta, 1,5 px de grosor
+    private static final android.view.animation.Interpolator TRACE =
+            new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f);
+    private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF edgeRect = new RectF();
+    private Shader ambiTrace;
 
     // las máscaras de halo solo dependen del tamaño: se comparten entre todas las tarjetas
     private static final Map<String, Bitmap> GLOW_MASKS = new HashMap<>();
@@ -177,12 +185,15 @@ final class Card extends View {
         radius = dp(9);
         dimPaint.setColor(0xFF000000);
         shadowPaint.setColor(0xFF000000);
-        // filo de cristal: luz arriba, casi nada abajo (como un borde biselado iluminado desde encima)
-        rimPaint.setShader(new LinearGradient(0, padTop, 0, padTop + h,
-                new int[]{Theme.white(0.85f), Theme.white(0.22f), Theme.white(0.06f)}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP));
-        rimPaint.setStrokeWidth(Math.max(1.5f, d * 0.8f));
-        rimRect.set(body.left + rimPaint.getStrokeWidth() / 2, body.top + rimPaint.getStrokeWidth() / 2,
-                body.right - rimPaint.getStrokeWidth() / 2, body.bottom - rimPaint.getStrokeWidth() / 2);
+        // el trazo: una punta de luz blanca y, detrás, el color de la app que se apaga (70° de los 360°). En una
+        // línea de 1,5 px el color se diluye: va casi puro (90 %) para que se lea como el de la carátula
+        int tint = Theme.lerp(0xFFFFFFFF, glow | 0xFF000000, 0.9f);
+        ambiTrace = new android.graphics.SweepGradient(body.centerX(), body.centerY(),
+                new int[]{0x00FFFFFF, tint & 0x00FFFFFF, tint, Theme.white(0.85f), 0x00FFFFFF},
+                new float[]{0, 0.01f, 46 / 360f, 62 / 360f, 70 / 360f});
+        edgeRect.set(body.left - EDGE_OUT, body.top - EDGE_OUT, body.right + EDGE_OUT, body.bottom + EDGE_OUT);
+        edgePaint.setStyle(Paint.Style.STROKE);
+        edgePaint.setStrokeWidth(EDGE_W);
         invalidate();
     }
 
@@ -221,7 +232,7 @@ final class Card extends View {
         if (durationScale == 0) return;
         if (ringAnim != null) ringAnim.cancel();
         ringAnim = ValueAnimator.ofFloat(0f, 1f);
-        ringAnim.setDuration(560);
+        ringAnim.setDuration(ambi ? 900 : 560);   // en Ambilight, el contorno se enciende y se queda mientras se abre la app
         ringAnim.setInterpolator(Motion.FADE);
         ringAnim.addUpdateListener(a -> {
             ringT = (float) a.getAnimatedValue();
@@ -335,6 +346,18 @@ final class Card extends View {
     /** Destello que cruza el cristal y cometa que recorre el borde: una sola vez por llegada del foco. */
     private void startLightFx() {
         stopLightFx();
+        if (ambi) {
+            // Trazo: una vuelta al contorno en 1 s; sin destello
+            traceAnim = ValueAnimator.ofFloat(0f, 1f);
+            traceAnim.setDuration(1000);
+            traceAnim.setInterpolator(TRACE);
+            traceAnim.addUpdateListener(a -> { traceT = (float) a.getAnimatedValue(); invalidate(); });
+            traceAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator x) { traceT = -1; invalidate(); }
+            });
+            traceAnim.start();
+            return;
+        }
         glintAnim = ValueAnimator.ofFloat(0f, 1f);
         glintAnim.setStartDelay(60);
         glintAnim.setDuration(520);
@@ -466,7 +489,7 @@ final class Card extends View {
         bannerShader.setLocalMatrix(bannerMatrix);
     }
 
-    /** Tarjeta Ambilight: sombra que la eleva, banner, velo sin foco, filo de cristal, destello y onda. */
+    /** Tarjeta Ambilight: sombra que la eleva, banner, velo sin foco, borde tenue y el trazo de luz al llegar el foco. */
     private void drawAmbilight(Canvas c) {
         if (enterDy != 0) c.translate(0, enterDy);
         if (f > 0.01f) {
@@ -496,24 +519,26 @@ final class Card extends View {
             dimPaint.setAlpha((int) (255 * veil));
             c.drawRoundRect(body, radius, radius, dimPaint);
         }
-        if (glintT >= 0) {
-            float band = w * 0.42f, travel = w + band * 1.6f;
-            float x = glintDir > 0 ? body.left - band * 1.2f + travel * glintT : body.right + band * 0.4f - travel * glintT;
-            fxMatrix.setTranslate(x, body.top);
-            glintShader.setLocalMatrix(fxMatrix);
-            glintPaint.setAlpha((int) (120 * Math.sin(Math.PI * glintT)));
-            c.drawRoundRect(body, radius, radius, glintPaint);
-        }
-        if (f > 0.01f) {
-            rimPaint.setAlpha((int) (255 * f));
-            c.drawRoundRect(rimRect, radius, radius, rimPaint);
-        }
+        float er = radius + EDGE_OUT;
+        // borde tenue: lo deja el trazo en la segunda mitad de su vuelta; al pulsar, se enciende entero
+        float edge = 0.14f * f * (traceT >= 0 ? Light.clamp01((traceT - 0.5f) / 0.5f) : 1f);
         if (ringT >= 0) {
-            float grow = dp(22) * ringT;
-            ringRect.set(body.left - grow, body.top - grow, body.right + grow, body.bottom + grow);
-            ringPaint.setStrokeWidth(dp(1) + dp(2) * (1 - ringT));
-            ringPaint.setColor(Theme.withAlpha(Theme.lerp(0xFFFFFFFF, glow | 0xFF000000, 0.4f), 0.8f * (1 - ringT)));
-            c.drawRoundRect(ringRect, radius + grow, radius + grow, ringPaint);
+            float on = ringT < 0.2f ? ringT / 0.2f : ringT > 0.7f ? (1 - ringT) / 0.3f : 1f;
+            edge = Math.max(edge, 0.75f * on);
+        }
+        if (edge > 0.004f) {
+            edgePaint.setColor(Theme.white(edge));
+            c.drawRoundRect(edgeRect, er, er, edgePaint);
+        }
+        if (traceT >= 0 && ambiTrace != null) {
+            // empieza arriba, 60° antes de las doce, y da la vuelta en el sentido de las agujas
+            fxMatrix.setRotate(-150 + 360 * traceT, body.centerX(), body.centerY());
+            ambiTrace.setLocalMatrix(fxMatrix);
+            float fade = traceT < 0.12f ? traceT / 0.12f : traceT > 0.8f ? (1 - traceT) / 0.2f : 1f;
+            tracePaint.setShader(ambiTrace);
+            tracePaint.setStrokeWidth(EDGE_W);
+            tracePaint.setAlpha((int) (255 * fade * f));
+            c.drawRoundRect(edgeRect, er, er, tracePaint);
         }
         if (moving) {
             float beat = floatAnim != null ? (float) floatAnim.getAnimatedValue() : 0f;
