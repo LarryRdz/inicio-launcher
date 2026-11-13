@@ -361,10 +361,10 @@ final class Sheet extends FrameLayout {
             if (tintH == null || shaderTheme != theme || shaderW != w || shaderH != h) {
                 if (Identidad.activa) {
                     // «Una luz»: el panel es la misma pared oscura de la sala; solo el filo de la izquierda es luz
-                    int warm = Identidad.blanco(Identidad.hora());
+                    int luz = Identidad.blanco(Identidad.hora());
                     tintH = new LinearGradient(0, 0, w, 0, new int[]{0xD905060A, 0xF205060A}, null, Shader.TileMode.CLAMP);
                     tintV = new LinearGradient(0, 0, 0, h, 0, 0, Shader.TileMode.CLAMP);
-                    edgeV = new LinearGradient(0, 0, 0, h, new int[]{Theme.withAlpha(warm, 0.02f), Theme.withAlpha(warm, 0.45f), Theme.withAlpha(warm, 0.02f)},
+                    edgeV = new LinearGradient(0, 0, 0, h, new int[]{Theme.withAlpha(luz, 0.02f), Theme.withAlpha(luz, 0.45f), Theme.withAlpha(luz, 0.02f)},
                             null, Shader.TileMode.CLAMP);
                 } else {
                 tintH = new LinearGradient(0, 0, w, 0, new int[]{Theme.withAlpha(theme.base0, 0.30f), Theme.withAlpha(theme.base0, 0.58f)},
@@ -561,14 +561,14 @@ final class Sheet extends FrameLayout {
         @Override
         protected void dispatchDraw(Canvas c) {
             if (alpha > 0.01f && Identidad.activa) {
-                // «Una luz»: sin tarjeta; un filo de luz cálida bajo la opción con foco
+                // «Una luz»: sin tarjeta; un filo de luz blanca bajo la opción con foco
                 int w = getWidth() - getPaddingLeft() - getPaddingRight();
                 float y = bottom - dp(3), d1 = dp(1);
-                int warm = Identidad.blanco(Identidad.hora());
+                int luz = Identidad.blanco(Identidad.hora());
                 fill.setShader(null);
-                fill.setColor(Theme.withAlpha(warm, 0.10f * alpha));
+                fill.setColor(Theme.withAlpha(luz, 0.10f * alpha));
                 c.drawRect(getPaddingLeft() + dp(14), y - 3 * d1, getPaddingLeft() + w - dp(14), y + 3 * d1, fill);
-                fill.setColor(Theme.withAlpha(warm, 0.85f * alpha));
+                fill.setColor(Theme.withAlpha(luz, 0.85f * alpha));
                 c.drawRect(getPaddingLeft() + dp(14), y - d1 / 2f, getPaddingLeft() + w - dp(14), y + d1 / 2f, fill);
             } else if (alpha > 0.01f) {
                 int w = getWidth() - getPaddingLeft() - getPaddingRight();

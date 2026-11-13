@@ -13,23 +13,24 @@ import android.view.View;
 import java.util.Calendar;
 
 /**
- * Reloj de placas mínimas (maqueta firetv/diseno/reloj/propuesta-b.html): horas y minutos en placas de
- * contorno finísimo, cifra fina y un corte limpio por la bisagra. Al cambiar una cifra, la mitad de arriba
- * cae y la nueva mitad de abajo se asienta. Los segundos son una línea de un pelo bajo las placas que se
- * llena a lo largo de cada minuto: avanza una vez por segundo con un deslizamiento corto, así que el reloj
- * solo se redibuja entonces (y durante un giro), y no corre con Inicio oculto.
+ * Reloj de placas, versión mínima: horas y minutos en cuatro placas sin contorno, apenas un velo de luz
+ * (2,4 % de blanco) con las esquinas poco redondeadas, cifra fina y un corte limpio por la bisagra, que es
+ * lo único que dibuja la «tarjeta». Al cambiar una cifra, la mitad de arriba cae y la nueva mitad de abajo
+ * se asienta. Los segundos son una línea de un pelo bajo las placas que se llena a lo largo de cada minuto
+ * (en el mismo blanco neutro): avanza una vez por segundo con un deslizamiento corto, así que el reloj solo
+ * se redibuja entonces (y durante un giro), y no corre con Inicio oculto.
  */
 final class Flip extends View {
 
     // medidas en dp (la maqueta, a 1080p, en píxeles: la mitad)
-    private static final float W = 42, H = 61, FS = 52, GAP = 5, SEP = 13, RADIUS = 6;
+    private static final float W = 42, H = 61, FS = 52, GAP = 5, SEP = 13, RADIUS = 3;
     private static final float LINE_GAP = 10, LINE = 1;          // línea de los segundos: separación y grosor
     private static final long DOWN = 240, UP = 360;             // ms: cae la mitad de arriba; se asienta la de abajo
     private static final long SLIDE = 300;                       // ms: la línea avanza al cambiar de segundo
     private static final String[] DIGIT = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
 
     private final float d;
-    private final Paint plate = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG),
+    private final Paint plate = new Paint(Paint.ANTI_ALIAS_FLAG),
             text = new Paint(Paint.ANTI_ALIAS_FLAG), dot = new Paint(Paint.ANTI_ALIAS_FLAG),
             track = new Paint(), fill = new Paint();
     private final Camera camera = new Camera();
@@ -48,15 +49,12 @@ final class Flip extends View {
     Flip(Context ctx, int color) {
         super(ctx);
         d = ctx.getResources().getDisplayMetrics().density;
-        plate.setColor(0x04FFFFFF);                 // relleno casi nada: lo que dibuja la placa es el contorno
-        edge.setStyle(Paint.Style.STROKE);
-        edge.setStrokeWidth(1);                     // un píxel de verdad
-        edge.setColor(0x17FFFFFF);
+        plate.setColor(0x06FFFFFF);                 // un velo: la placa se intuye, no se dibuja
         text.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
         text.setTextAlign(Paint.Align.CENTER);
         text.setTextSize(FS * d);
         text.setColor(color);
-        dot.setColor(Theme.white(0.35f));
+        dot.setColor(Theme.withAlpha(color, 0.35f));
         track.setColor(Theme.withAlpha(color, 0.10f));
         fill.setColor(Theme.withAlpha(color, 0.45f));
         camera.setLocation(0, 0, -10);
@@ -181,10 +179,9 @@ final class Flip extends View {
         r.set(left, y0, left + w, y1);
         c.save();
         c.clipRect(r);
-        float rad = RADIUS * d, in = 0.5f;
+        float rad = RADIUS * d;
         // esquinas redondeadas solo por fuera: se dibuja la placa entera y la recorta el trozo
         c.drawRoundRect(left, top, left + w, top + h, rad, rad, plate);
-        c.drawRoundRect(left + in, top + in, left + w - in, top + h - in, rad, rad, edge);
         int ta = text.getAlpha();
         if (shade < 1) text.setAlpha((int) (ta * shade));
         c.drawText(DIGIT[ch - '0'], left + w / 2, top + h / 2 + base, text);

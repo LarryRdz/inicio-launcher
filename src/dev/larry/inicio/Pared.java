@@ -11,15 +11,16 @@ import android.graphics.Shader;
  * y hundido en negro abajo. Se pinta una vez con tramado en la CPU (en la GPU de la tele el tramado por
  * fotograma costaba ~13 ms) y luego solo se copia 1:1.
  *
- * Con «Una luz» toma la temperatura del momento del día ({@link Identidad#momento}): grafito de día,
- * cálida al anochecer, más oscura y ámbar de madrugada. Sin «Una luz» (momento -1), la de siempre.
+ * Con «Una luz» se oscurece según el momento del día ({@link Identidad#momento}), siempre en grafito neutro:
+ * de día como siempre, al anochecer y de madrugada algo más hundida, sin tinte cálido (antes era marrón y
+ * ámbar y daba a todo Inicio una dominante amarilla). Sin «Una luz» (momento -1), la de siempre.
  */
 final class Pared {
     private Pared() { }
 
     static Bitmap pintar(int w, int h, int momento) {
-        int[] c = momento == 1 ? new int[]{0xFF1A1613, 0xFF0D0B0A, 0xFF050404}
-                : momento == 2 ? new int[]{0xFF130F0B, 0xFF090706, 0xFF030303}
+        int[] c = momento == 1 ? new int[]{0xFF121419, 0xFF090A0D, 0xFF040405}
+                : momento == 2 ? new int[]{0xFF0E1013, 0xFF07080A, 0xFF030303}
                 : new int[]{0xFF141821, 0xFF0A0C11, 0xFF040506};
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Paint p = new Paint(Paint.DITHER_FLAG);

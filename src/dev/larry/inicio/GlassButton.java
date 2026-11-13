@@ -15,7 +15,7 @@ import android.view.animation.DecelerateInterpolator;
 /** Botón circular de cristal con icono de línea; con foco se vuelve sólido y muestra su nombre debajo. */
 final class GlassButton extends View {
     static final int GLYPH_TUNE = 0, GLYPH_GEAR = 1, GLYPH_AVATAR = 2;
-    /** «Una luz»: iconos de filo (trazo de 1 dp en blanco cálido de la hora). */
+    /** «Una luz»: iconos de filo (trazo de 1 dp en el blanco neutro de la sala). */
     static boolean filo;
 
     private final int glyph;

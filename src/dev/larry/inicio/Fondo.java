@@ -33,7 +33,7 @@ final class Fondo extends View {
             {400, 100, 900, 700, -320, -120, 0.9f, 120},
             {100, 250, 900, 700, 280, -180, 1.2f, 150},
     };
-    private static final int[] NUBE_COLOR = {0x5246526E, 0x3D6E5240, 0x333A6056};   // apagados, ~20-32 % alfa
+    private static final int[] NUBE_COLOR = {0x5246526E, 0x3D5A5A66, 0x333A6056};   // apagados y sin marrón, ~20-32 % alfa
     private final RadialGradient[] nube = new RadialGradient[NUBES.length];
 
     private final LinearGradient marea;
@@ -52,7 +52,7 @@ final class Fondo extends View {
             int c = NUBE_COLOR[i];
             nube[i] = new RadialGradient(0, 0, 1, new int[]{c, c & 0x00FFFFFF}, null, Shader.TileMode.CLAMP);
         }
-        marea = new LinearGradient(0, 0, 1, 0, new int[]{0x00FFF4E4, 0x0BFFF4E4, 0x00FFF4E4}, null, Shader.TileMode.CLAMP);
+        marea = new LinearGradient(0, 0, 1, 0, new int[]{0x00F1F3F6, 0x0BF1F3F6, 0x00F1F3F6}, null, Shader.TileMode.CLAMP);
         for (int i = 0; i < MOTAS; i++) {
             mx[i] = rnd.nextFloat() * 960; my[i] = rnd.nextFloat() * 540;
             mr[i] = 0.6f + rnd.nextFloat() * 1.2f;
@@ -152,7 +152,7 @@ final class Fondo extends View {
             float life = (float) Math.sin(Math.PI * Math.max(0, Math.min(1, my[i] / hdp)));
             float a = 0.22f * life * (0.6f + 0.4f * (float) Math.sin(s * 0.7f + mph[i]));
             if (a < 0.01f) continue;
-            paint.setColor(Theme.withAlpha(0xFFFFF0DC, a));
+            paint.setColor(Theme.withAlpha(0xFFF1F3F6, a));
             c.drawCircle((mx[i] + (float) Math.sin(s * 0.25f + mph[i]) * msw[i]) * d, my[i] * d, mr[i] * d, paint);
         }
     }

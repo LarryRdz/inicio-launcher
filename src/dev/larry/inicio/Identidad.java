@@ -4,8 +4,9 @@ import java.util.Calendar;
 
 /**
  * Identidad «Una luz» (docs/2026-11-07-plan-identidad-una-luz.md): la tele es la única luz de una sala a
- * oscuras. Tokens comunes de Inicio y Calma: blanco cálido de lámpara según la hora, el «filo» (línea de
- * luz de 1 dp que sustituye a cajas y bordes) y una respiración común muy lenta.
+ * oscuras. Tokens comunes de Inicio y Calma: un blanco neutro (sin dominante cálida) que de madrugada solo
+ * baja de brillo, el «filo» (línea de luz de 1 dp que sustituye a cajas y bordes) y una respiración común
+ * muy lenta. El color lo pone la app con foco; el sistema no tiñe nada de amarillo a ninguna hora.
  *
  * Solo se aplica con "estilo": "unaluz" (Fire TV); sin él Inicio queda como siempre (TCL).
  */
@@ -46,16 +47,14 @@ final class Identidad {
         return c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60f;
     }
 
-    // blanco de la sala: neutro de día, cálido al anochecer, ámbar tenue de madrugada
+    // blanco de la sala: el mismo neutro (un pelo frío) a cualquier hora; antes se calentaba al anochecer y
+    // era ámbar de madrugada, y toda la interfaz se veía amarilla. Lo único que cambia con la hora es el brillo.
+    private static final int BLANCO = 0xFFF1F3F6;
     private static final float[] H = {0, 6, 8, 18, 21, 23, 24};
-    private static final int[] C = {0xFFFFD6AA, 0xFFFFD6AA, 0xFFFFF3E6, 0xFFFFF3E6, 0xFFFFE4C6, 0xFFFFD6AA, 0xFFFFD6AA};
     private static final float[] B = {0.72f, 0.72f, 1f, 1f, 0.92f, 0.72f, 0.72f};
 
-    /** Color del blanco cálido a esta hora (opaco). */
-    static int blanco(float h) {
-        int i = tramo(h);
-        return Theme.lerp(C[i], C[i + 1], (h - H[i]) / (H[i + 1] - H[i]));
-    }
+    /** Blanco de la sala (opaco): neutro, igual a cualquier hora. */
+    static int blanco(float h) { return BLANCO; }
 
     /** Brillo general de la sala a esta hora (1 de día, 0,72 de madrugada). */
     static float brillo(float h) {
@@ -63,7 +62,7 @@ final class Identidad {
         return B[i] + (B[i + 1] - B[i]) * (h - H[i]) / (H[i + 1] - H[i]);
     }
 
-    /** Blanco cálido con opacidad. */
+    /** Blanco de la sala con opacidad. */
     static int blanco(float h, float a) { return Theme.withAlpha(blanco(h), a); }
 
     /** Respiración común: 0..1, seno lento compartido por todo. */

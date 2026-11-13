@@ -526,7 +526,7 @@ public class Home extends Activity {
             date.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             date.setPadding(dp(4), dp(6), 0, 0);
             if ("unaluz".equals(cfg.estilo)) {
-                // «Una luz»: reloj de tarjetas con segundos, en el blanco cálido del momento del día
+                // «Una luz»: reloj de placas mínimas (horas y minutos, línea de segundos) en el blanco neutro de la sala
                 float hr = Identidad.hora();
                 clock.addView(new Flip(this, Identidad.blanco(hr, 0.96f)));
                 date.setTextColor(Identidad.blanco(hr, 0.52f));

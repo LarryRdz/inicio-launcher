@@ -317,7 +317,7 @@ public class Calma extends DreamService {
         }
 
         /**
-         * Reloj del cuadro: en el lado libre, alineado con el pie del cuadro, en blanco cálido de la hora.
+         * Reloj del cuadro: en el lado libre, alineado con el pie del cuadro, en el blanco neutro de la sala (más tenue de madrugada).
          * Entre la hora y la fecha, el filo avanza y marca el tiempo hasta el siguiente cuadro. Cambia de
          * lado con cada foto: nada se queda quieto en el panel.
          */
