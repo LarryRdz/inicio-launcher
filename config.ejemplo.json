@@ -1,60 +1,31 @@
 {
-  "theme": "nord-gris",
-  "colors": {},
-  "wallpaper": "gradient",
+  "version": 2,
+  "theme": "grafito",
+  "wallpaper": "aurora",
   "wallpaperFile": "wallpaper.jpg",
+  "layout": "orbita",
+  "estilo": "unaluz",
   "cardSize": "m",
+  "reflections": "subtle",
+  "captions": "focus",
   "showClock": true,
-  "showInputs": true,
-  "showLabels": true,
+  "ciudad": "Madrid",
+  "animations": true,
+  "gpu": true,
+  "ambient": true,
   "rows": [
     {
-      "name": "Favoritas",
-      "apps": [
-        "org.smarttube.beta",
-        "ar.tvplayer.tv"
-      ]
-    },
-    {
-      "name": "Streaming",
-      "apps": [
-        "com.antena3.atresplayer.tv",
-        "com.rtve.androidtv",
-        "cat.ccma.androidtv.tv3",
-        "com.movistarplus.androidtv",
-        "com.disney.disneyplus",
-        "com.wbd.stream",
-        "tv.twitch.android.app"
-      ]
-    },
-    {
-      "name": "Herramientas",
-      "apps": [
-        "com.tcl.tv",
-        "com.android.vending",
-        "com.esaba.downloader",
-        "com.tcl.ui_mediaCenter",
-        "com.tcl.dashboard"
-      ]
-    },
-    {
       "name": "Apps",
-      "apps": []
+      "apps": [
+        "com.google.android.youtube.tv",
+        "com.netflix.ninja",
+        "com.amazon.amazonvideo.livingroom",
+        "com.disney.disneyplus",
+        "tv.twitch.android.app",
+        "com.esaba.downloader"
+      ]
     }
   ],
-  "hidden": [
-    "com.tcl.suspension",
-    "com.tcl.MultiScreenInteraction_TV",
-    "com.tcl.gallery",
-    "com.tcl.notereminder",
-    "com.tcl.waterfall.overseas",
-    "com.android.deskclock",
-    "com.tcl.initsetup",
-    "com.tcl.tv.tclhome_passive",
-    "com.tcl.usercenter",
-    "com.tcl.settings"
-  ],
-  "labels": {},
-  "inputLabels": {},
-  "hiddenInputs": []
+  "hidden": [],
+  "names": {}
 }
