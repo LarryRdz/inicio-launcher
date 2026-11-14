@@ -34,6 +34,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- Botón APPS del mando de Fire TV (amzn://apps/android): abre LTube. Sin pantalla propia (ver Atajo) -->
+        <activity
+            android:name=".Atajo"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="amzn" android:host="apps" />
+            </intent-filter>
+        </activity>
         <!-- Salvapantallas "Reposo": reloj sobre la luz del tema (sustituye al Ambient mode) -->
         <service
             android:name=".Reposo"
