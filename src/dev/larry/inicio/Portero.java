@@ -30,6 +30,13 @@ public final class Portero extends AccessibilityService {
 
     /** Al abrir a propósito el launcher de Amazon desde Inicio, su llegada no se intercepta hasta entonces. */
     static long amazonUntil;
+    /**
+     * Cuándo se abrió una app a propósito (botón APPS → {@link Atajo}). Si es posterior a la última aparición de
+     * Amazon, las comprobaciones que quedaban de esa aparición ya no valen: sin esto, las de 1,6 y 3 s llegaban
+     * con LTube ya delante y la tapaban con Inicio. Una pulsación de Inicio después es una aparición nueva.
+     */
+    static volatile long appAt;
+    private long amazonSeen;
     private long opened;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable check = () -> check(false);
@@ -51,6 +58,7 @@ public final class Portero extends AccessibilityService {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (e.getClassName() == null || !AMAZON_HOME.contentEquals(e.getClassName())) return;
         if (SystemClock.uptimeMillis() < amazonUntil) return;
+        amazonSeen = SystemClock.uptimeMillis();
         handler.removeCallbacks(check);
         for (long delay : CHECKS) handler.postDelayed(check, delay);
     }
@@ -58,6 +66,7 @@ public final class Portero extends AccessibilityService {
     /** Si la ventana activa es el launcher de Amazon, abre Inicio. Con strict, solo si el sistema lo confirma. */
     private void check(boolean strict) {
         if (SystemClock.uptimeMillis() < amazonUntil) return;
+        if (appAt > amazonSeen) return;   // tras la última aparición de Amazon se abrió una app a propósito
         String active = activePackage();
         boolean amazon = active != null ? AMAZON.equals(active) : !strict && !Home.front;
         if (!amazon) return;

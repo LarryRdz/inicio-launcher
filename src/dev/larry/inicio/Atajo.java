@@ -11,20 +11,18 @@ import android.os.SystemClock;
  * está desactivada, nadie atiende el enlace y el botón no hace nada. Esta actividad lo atiende, abre LTube
  * y se cierra: sin interfaz, sin pantalla intermedia y sin tocar nada de Amazon.
  *
- * Antes de abrir LTube, avisa al Portero: Amazon muestra primero su pantalla de inicio al pulsar APPS, y sin
- * este aviso el Portero traería Inicio por encima de LTube y a veces LTube quedaba cerrada.
+ * Antes de abrir LTube, avisa al Portero: Amazon muestra primero su pantalla de inicio al pulsar APPS, y las
+ * comprobaciones que el Portero dejó programadas por esa aparición llegarían con LTube ya delante y la taparían.
+ * El aviso solo anula esas; el botón Inicio, pulsado después, sigue llevando a Inicio al momento.
  */
 public final class Atajo extends Activity {
     static final String LTUBE = "app.ltube";
     /** Actividad de entrada de LTube (la misma que su lanzador de Leanback). */
     static final String LTUBE_ENTRADA = "com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity";
-    /** Tiempo que el Portero se queda quieto tras abrir LTube (Amazon reintenta el lanzamiento unos segundos). */
-    static final long CEDER_MS = 8000;
-
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Portero.amazonUntil = SystemClock.uptimeMillis() + CEDER_MS;
+        Portero.appAt = SystemClock.uptimeMillis();   // descarta las comprobaciones pendientes, no las futuras
         Intent i = new Intent(Intent.ACTION_MAIN)
                 .setComponent(new ComponentName(LTUBE, LTUBE_ENTRADA))
                 .addCategory(Intent.CATEGORY_LAUNCHER)
