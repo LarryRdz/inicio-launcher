@@ -17,8 +17,6 @@ final class Light extends View {
 
     /** Intensidad máxima de la mancha, y hasta dónde llega (en múltiplos del lado mayor de la tarjeta). */
     private static final float GLOW_ALPHA = 0.34f, GLOW_REACH = 1.1f;
-    /** Refresco del pulso de intensidad (la curva la marca {@link Identidad#respira}). */
-    private static final long BREATHE_MS = 100;
 
     /** Color precalculado de una app para un tamaño de tarjeta. */
     static final class Glow {
@@ -192,19 +190,27 @@ final class Light extends View {
         invalidate();
     }
 
-    /** Respiración lenta de la intensidad: solo mientras haya luz a la vista. */
+    /**
+     * Respiración de la intensidad a 60 fps, sincronizada con el vsync (la curva la marca
+     * {@link Identidad#respira}). Solo mientras haya luz a la vista. Como mucho una callback pendiente.
+     */
+    private boolean breathing, breatheQueued;
+
     private final Runnable breathe = new Runnable() {
         @Override public void run() {
+            breatheQueued = false;
+            if (!breathing) return;
             if (level > 0.005f) invalidate();
-            postDelayed(this, BREATHE_MS - android.os.SystemClock.uptimeMillis() % BREATHE_MS);   // misma rejilla que el fondo
+            breatheQueued = true;
+            postOnAnimation(this);
         }
     };
 
     @Override
     protected void onWindowVisibilityChanged(int v) {
         super.onWindowVisibilityChanged(v);
-        removeCallbacks(breathe);
-        if (v == VISIBLE) post(breathe);
+        breathing = v == VISIBLE;
+        if (breathing && !breatheQueued) { breatheQueued = true; postOnAnimation(breathe); }
     }
 
     @Override

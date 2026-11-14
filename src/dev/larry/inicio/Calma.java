@@ -131,10 +131,16 @@ public class Calma extends DreamService {
         private boolean loading, running;
         private final int entrada;   // color de la luz de Inicio de la que nace el primer cuadro
 
+        /** 60 fps sincronizados con el vsync; como mucho una callback pendiente (ver start). */
+        private boolean tickQueued;
+
         private final Runnable tick = new Runnable() {
             @Override public void run() {
+                tickQueued = false;
+                if (!running) return;
                 invalidate();
-                postDelayed(this, 50);   // 20 fps: los pasos (~1 px en manchas enormes y difusas) no se ven
+                tickQueued = true;
+                postOnAnimation(this);
             }
         };
 
@@ -172,11 +178,10 @@ public class Calma extends DreamService {
             entrada = Identidad.ultimaLuz;
         }
 
-        void start() { running = true; removeCallbacks(tick); post(tick); }
+        void start() { running = true; if (!tickQueued) { tickQueued = true; postOnAnimation(tick); } }
 
         void stop() {
             running = false;
-            removeCallbacks(tick);
             if (photo != null) { photo.recycle(); photo = null; }
         }
 
