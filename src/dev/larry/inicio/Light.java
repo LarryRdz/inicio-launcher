@@ -200,7 +200,9 @@ final class Light extends View {
         @Override public void run() {
             breatheQueued = false;
             if (!breathing) return;
-            if (level > 0.005f) invalidate();
+            // la respiración solo cambia la opacidad, que va en pasos de 1/255: se repinta cuando cambia
+            // (~2 veces por segundo), no en cada fotograma; el resultado en pantalla es idéntico
+            if (level > 0.005f && glowAlpha() != drawnAlpha) invalidate();
             breatheQueued = true;
             postOnAnimation(this);
         }
@@ -215,6 +217,7 @@ final class Light extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        drawnAlpha = glowAlpha();
         if (level < 0.005f || cur == null) return;
         float e = ease(t);
         float x = mix(px, cx, e), y = mix(py, cy, e);
@@ -222,10 +225,18 @@ final class Light extends View {
         drawGlow(c, mixing ? prev : cur, cur, mixing ? t : 1, x, y);
     }
 
-    private void drawGlow(Canvas c, Glow from, Glow to, float t, float x, float y) {
+    /** Opacidad con que se pinta la mancha ahora mismo (0: no se ve). La respiración solo cambia esto. */
+    private int glowAlpha() {
         float a = level * GLOW_ALPHA;
         if (Identidad.activa) a *= 0.9f + 0.1f * Identidad.respira(android.os.SystemClock.uptimeMillis());
-        if (a < 0.004f) return;
+        return a < 0.004f ? 0 : (int) (255 * Math.min(1, a));
+    }
+
+    private int drawnAlpha = -1;   // la última opacidad pintada
+
+    private void drawGlow(Canvas c, Glow from, Glow to, float t, float x, float y) {
+        int alpha = drawnAlpha;
+        if (alpha <= 0) return;
         int color = Theme.lerp(from.tone, to.tone, t) | 0xFF000000;
         float rad = Math.max(to.cw, to.ch) * GLOW_REACH;
         m.setScale(rad, rad * 0.62f);
@@ -235,7 +246,7 @@ final class Light extends View {
             paint.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
             filterColor = color;
         }
-        paint.setAlpha((int) (255 * Math.min(1, a)));
+        paint.setAlpha(alpha);
         // solo la parte que cae en pantalla
         c.drawRect(Math.max(0, x - rad), Math.max(0, y - rad * 0.62f), Math.min(getWidth(), x + rad), Math.min(getHeight(), y + rad * 0.62f), paint);
     }

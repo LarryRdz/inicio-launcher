@@ -16,7 +16,7 @@ import java.util.zip.GZIPInputStream;
 
 /**
  * La pared de estuco veneciano del estilo «Una luz» (maqueta aprobada: docs/fondo-piedra/piedra.py, tipo
- * «estuco») y la máscara del haz de luz de la ventana.
+ * «estuco»).
  *
  * La pared sale de la propia maqueta: docs/fondo-piedra/exportar.py guarda el estuco con su viñeteado a ¼ de
  * resolución (todo es baja frecuencia: 0,09 LSB de diferencia media al reescalarlo) en res/raw. Aquí se
@@ -31,7 +31,6 @@ final class Estuco {
     static final String VERSION = "estuco-v1";
 
     private static final int QW = 480, QH = 270;      // pared guardada a ¼
-    static final int LW = 960, LH = 540;              // máscara de luz a ½
     private static final float[] FRIO = {0.93f, 1f, 1.08f};
 
     /** Color medio de la pared: lo que se ve el instante en que aún se hornea por primera vez. */
@@ -144,17 +143,5 @@ final class Estuco {
         if (x < 1) return (1.5f * x - 2.5f) * x * x + 1;
         if (x < 2) return ((-0.5f * x + 2.5f) * x - 4) * x + 2;
         return 0;
-    }
-
-    /** La máscara del haz de luz (960×540, un byte por píxel): estática, solo se traslada al dibujarla. */
-    static byte[] luz(Resources res) {
-        byte[] m = new byte[LW * LH];
-        try (InputStream raw = res.openRawResource(R.raw.estuco_luz);
-             DataInputStream in = new DataInputStream(new GZIPInputStream(raw, 1 << 16))) {
-            in.readFully(m);
-            return m;
-        } catch (IOException e) {
-            return null;
-        }
     }
 }

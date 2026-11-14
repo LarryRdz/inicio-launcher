@@ -170,8 +170,8 @@ public class Home extends Activity {
         // luz del estilo Ambilight: detrás de las tarjetas, delante del fondo
         light = new Light(this);
         root.addView(light, 0, new FrameLayout.LayoutParams(-1, -1));
-        // pared de estuco con luz de ventana y polvo («Una luz»): detrás de la luz. Sin capa propia: se
-        // redibuja a 60 fps de todos modos y la luz se suma sobre la pared en el mismo destino (ver Fondo)
+        // pared de estuco con polvo en suspensión («Una luz»): detrás de la luz. Sin capa propia: se
+        // redibuja a 60 fps de todos modos (ver Fondo)
         fondo = new Fondo(this);
         root.addView(fondo, 0, new FrameLayout.LayoutParams(-1, -1));
         scan = new Scan(this);
@@ -314,7 +314,7 @@ public class Home extends Activity {
         if (dropBanners) {
             bannerCache.clear();
             ambiBg = null;   // la pared de Ambilight (~8 MB) se vuelve a pintar al volver
-            fondo.set(null, null);   // y la de estuco (8 MB) se vuelve a cargar de disco
+            fondo.set(null);   // y la de estuco (8 MB) se vuelve a cargar de disco
         }
         if (cfg.gpu) handler.post(Home::trimGraphics);
     }
@@ -453,7 +453,7 @@ public class Home extends Activity {
         fondoOn = cfg.ambilight() && Identidad.activa;
         if (fondoOn) bgd = estucoBackground();
         else if (cfg.ambilight()) bgd = ambilightBackground();
-        if (!fondoOn) fondo.set(null, null);
+        if (!fondoOn) fondo.set(null);
         fondo.setAnimar(cfg.animations);
         fondo.setVisibility(fondoOn ? View.VISIBLE : View.GONE);
         if (homeBg != null) homeBg = bgd; else root.setBackground(bgd);   // con el menú tapándolo, se guarda para después
@@ -656,11 +656,10 @@ public class Home extends Activity {
      */
     private Drawable estucoBackground() {
         if (fondo.pared() != null && fondo.pared().getWidth() == screenW && fondo.pared().getHeight() == screenH) return null;
-        byte[] luz = Estuco.luz(getResources());
         File f = Estuco.archivo(this, screenW, screenH);
         Bitmap p = Estuco.cargar(f, screenW, screenH);
         if (p != null) {
-            fondo.set(p, luz);
+            fondo.set(p);
             return null;
         }
         if (!estucoJob) {
@@ -679,7 +678,7 @@ public class Home extends Activity {
                 handler.post(() -> {
                     estucoJob = false;
                     if (hecho == null || !fondoOn || isDestroyed()) return;
-                    fondo.set(hecho, luz);
+                    fondo.set(hecho);
                     if (root.getBackground() == estucoProvisional) root.setBackground(null);
                     if (homeBg == estucoProvisional) homeBg = null;
                     estucoProvisional = null;
