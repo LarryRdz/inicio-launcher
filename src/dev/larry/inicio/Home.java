@@ -170,11 +170,9 @@ public class Home extends Activity {
         // luz del estilo Ambilight: detrás de las tarjetas, delante del fondo
         light = new Light(this);
         root.addView(light, 0, new FrameLayout.LayoutParams(-1, -1));
-        // fondo animado del estilo Ambilight: detrás de la luz
+        // pared de estuco con luz de ventana y polvo («Una luz»): detrás de la luz. Sin capa propia: se
+        // redibuja a 60 fps de todos modos y la luz se suma sobre la pared en el mismo destino (ver Fondo)
         fondo = new Fondo(this);
-        // capa propia: los fotogramas del reloj la reutilizan en vez de repintar los degradados (sin GPU sería una capa
-        // por software a pantalla completa, peor que nada)
-        if (cfg.gpu) fondo.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         root.addView(fondo, 0, new FrameLayout.LayoutParams(-1, -1));
         scan = new Scan(this);
         root.addView(scan, new FrameLayout.LayoutParams(-1, -1));
@@ -234,7 +232,6 @@ public class Home extends Activity {
         if (!built) build(resumeFocus);
         if (wasStopped) {
             wasStopped = false;
-            fondo.siguiente();   // cada vuelta a Inicio, otro fondo
             if (cfg.animations && cfg.gpu) {
                 prepareEntrance();
                 entrancePending = true;
@@ -262,9 +259,6 @@ public class Home extends Activity {
         if (barra != null) barra.memoria();
         pedirClima();
         if (built && sheet == null && configChangedOnDisk()) build(currentKey());
-        // «Una luz»: si al volver ha cambiado el momento del día, la pared (y la luz) se repintan
-        else if (built && sheet == null && Identidad.activa && cfg.ambilight()
-                && Identidad.momento(Identidad.hora()) != ambiMomento) build(currentKey());
     }
 
     @Override
@@ -320,6 +314,7 @@ public class Home extends Activity {
         if (dropBanners) {
             bannerCache.clear();
             ambiBg = null;   // la pared de Ambilight (~8 MB) se vuelve a pintar al volver
+            fondo.set(null, null);   // y la de estuco (8 MB) se vuelve a cargar de disco
         }
         if (cfg.gpu) handler.post(Home::trimGraphics);
     }
@@ -455,8 +450,12 @@ public class Home extends Activity {
         Bitmap bd = cfg.ambilight() ? null : backdrop();
         android.graphics.drawable.Drawable bgd = bd != null ? new Backdrop.Drawable(bd, false)   // el grano ya va dentro
                 : new android.graphics.drawable.ColorDrawable(theme.base1 | 0xFF000000);
-        if (cfg.ambilight()) bgd = ambilightBackground();
-        fondo.setVisibility(cfg.ambilight() && cfg.animations ? View.VISIBLE : View.GONE);
+        fondoOn = cfg.ambilight() && Identidad.activa;
+        if (fondoOn) bgd = estucoBackground();
+        else if (cfg.ambilight()) bgd = ambilightBackground();
+        if (!fondoOn) fondo.set(null, null);
+        fondo.setAnimar(cfg.animations);
+        fondo.setVisibility(fondoOn ? View.VISIBLE : View.GONE);
         if (homeBg != null) homeBg = bgd; else root.setBackground(bgd);   // con el menú tapándolo, se guarda para después
         focusTargets.clear();
         rowViews.clear();
@@ -645,6 +644,51 @@ public class Home extends Activity {
     private static Bitmap ambiBg;
 
     private int ambiMomento = -2;   // momento del día con el que se pintó la pared
+
+    private boolean fondoOn;            // pared de estuco ({@link Fondo}) en vez del fondo de la ventana
+    private Drawable estucoProvisional;  // color medio mientras se hornea la pared la primera vez
+    private boolean estucoJob;
+
+    /**
+     * «Una luz» en Órbita/Ambilight: la pared de estuco la dibuja {@link Fondo} (opaca), así que la raíz no
+     * lleva fondo (null). Se carga de la caché de disco (unas decenas de ms); si no existe (primera vez o versión
+     * nueva) se hornea en un hilo aparte y mientras tanto se ve el color medio de la pared.
+     */
+    private Drawable estucoBackground() {
+        if (fondo.pared() != null && fondo.pared().getWidth() == screenW && fondo.pared().getHeight() == screenH) return null;
+        byte[] luz = Estuco.luz(getResources());
+        File f = Estuco.archivo(this, screenW, screenH);
+        Bitmap p = Estuco.cargar(f, screenW, screenH);
+        if (p != null) {
+            fondo.set(p, luz);
+            return null;
+        }
+        if (!estucoJob) {
+            estucoJob = true;
+            final int w = screenW, h = screenH;
+            final android.content.res.Resources res = getResources();
+            new Thread(() -> {
+                Bitmap b = null;
+                try {
+                    b = Estuco.hornear(res, w, h);
+                    Estuco.guardar(f, b);
+                } catch (Exception e) {
+                    android.util.Log.w("Inicio", "no se pudo hornear el estuco", e);
+                }
+                final Bitmap hecho = b;
+                handler.post(() -> {
+                    estucoJob = false;
+                    if (hecho == null || !fondoOn || isDestroyed()) return;
+                    fondo.set(hecho, luz);
+                    if (root.getBackground() == estucoProvisional) root.setBackground(null);
+                    if (homeBg == estucoProvisional) homeBg = null;
+                    estucoProvisional = null;
+                });
+            }, "estuco").start();
+        }
+        estucoProvisional = new android.graphics.drawable.ColorDrawable(Estuco.MEDIO);
+        return estucoProvisional;
+    }
 
     /** Fondo Ambilight: la pared de la sala ({@link Pared}), según el momento del día con «Una luz». */
     private Drawable ambilightBackground() {
@@ -1433,7 +1477,7 @@ public class Home extends Activity {
         int vis = covered ? View.INVISIBLE : View.VISIBLE;
         scroll.setVisibility(vis);
         if (ambient != null) ambient.setVisibility(vis);
-        if (fondo != null) fondo.setVisibility(vis);   // tapados por el menú: que no sigan animándose
+        if (fondo != null && fondoOn) fondo.setVisibility(vis);   // tapados por el menú: que no sigan animándose
         if (light != null) light.setVisibility(vis);
         if (covered) {
             homeBg = root.getBackground();
