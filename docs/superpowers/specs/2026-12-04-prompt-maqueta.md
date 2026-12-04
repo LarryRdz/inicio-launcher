@@ -20,7 +20,7 @@ Después propón 2 o 3 direcciones distintas (una frase y una miniatura cada una
 - Estado de foco muy claro: se maneja solo con la cruceta del mando, sin ratón ni hover.
 
 ## Límites de la tele (obligatorios, el diseño se tiene que poder montar)
-- Lienzo fijo de **1920×1080 a 60 Hz**. Medidas en dp con 1 dp = 1 px a esa resolución (densidad mdpi de referencia; ojo: el Fire TV real va a 320 dpi, así que entrega las medidas en dp, no en píxeles de la maqueta).
+- Lienzo fijo de **1920×1080 a 60 Hz**. La tele va a 320 dpi (medido): **1 dp = 2 px**, así que la pantalla mide **960×540 dp**. Maqueta en píxeles a 1920×1080, pero en `tokens.md` da las medidas en dp (píxeles ÷ 2) y los textos en sp (igual).
 - GPU modesta (Mali). Prohibido:
   - rotaciones o inclinaciones 3D;
   - desenfoque (blur) en tiempo real o que cambie cada fotograma;
