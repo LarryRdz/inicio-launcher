@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Inicio v3 · M1 con lupa</title>
+<style>
+@font-face { font-family: "RHD"; src: url("assets/RedHatDisplay-VF.ttf"); font-weight: 300 900; }
+@font-face { font-family: "RHT"; src: url("assets/RedHatText-VF.ttf"); font-weight: 300 700; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+body { display: grid; place-items: center; }
+#tv { position: relative; width: 1920px; height: 1080px; flex: none; overflow: hidden;
+  background: #0F0F10 url("assets/fondo.png") 0 0 / 1920px 1080px; color: #F2F2F2;
+  font-family: "RHT", sans-serif; -webkit-font-smoothing: antialiased; }
+
+/* Lado izquierdo: reloj, fecha y, abajo, clima y memoria (M1) */
+#hora { position: absolute; left: 180px; top: 120px; font-family: "RHD"; font-weight: 300; font-size: 200px;
+  line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#hora i { font-style: normal; color: #8C8C8E; }
+#fecha { position: absolute; left: 188px; top: 340px; font-size: 32px; color: #8C8C8E; }
+.dato { position: absolute; top: 852px; }
+.dato .e { font-size: 22px; color: #5E5E61; }
+.dato .v { display: flex; align-items: baseline; gap: 14px; margin-top: 8px; }
+.dato .c { font-family: "RHD"; font-weight: 300; font-size: 44px; line-height: 44px; }
+.dato .t { font-size: 26px; color: #8C8C8E; }
+#clima { left: 180px; } #memoria { left: 500px; }
+#memoria .barra { width: 168px; height: 4px; border-radius: 2px; background: #262628; margin-top: 16px; overflow: hidden; }
+#memoria .barra b { display: block; width: 66%; height: 100%; background: #D4D4D6; }
+
+/* Lista con lupa. Cada fila se dibuja a su tamaño MÁXIMO y se escala hacia abajo:
+   solo cambia transform (traslación + escala), nada de layout. */
+#lista { position: absolute; left: 1000px; top: 0; width: 740px; height: 1080px; }
+.fila { position: absolute; left: 0; top: 0; height: 180px; display: flex; align-items: center; gap: 34px;
+  transform-origin: 0 0; will-change: transform; white-space: nowrap; }
+.tarjeta { position: relative; width: 320px; height: 180px; border-radius: 16px; flex: none;
+  background: linear-gradient(180deg, #4E4E50, #3A3A3C 55%, #303032);
+  box-shadow: 0 2px 2px rgba(0,0,0,.5), 0 18px 30px -10px rgba(0,0,0,.6); display: grid; place-items: center; }
+.tarjeta::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: url("assets/grano.png") 0 0 / 128px; mix-blend-mode: soft-light; opacity: .5; }
+.tarjeta::after { content: ""; position: absolute; inset: -9px; border-radius: 22px; box-shadow: 0 0 0 3px #F2F2F2;
+  opacity: var(--anillo, 0); }
+.tarjeta svg { width: 46%; height: 46%; position: relative; }
+.nombre { font-size: 64px; line-height: 1; letter-spacing: -.005em; }
+.nombre span { color: #F2F2F2; }
+@media (prefers-reduced-motion: reduce) { .fila { will-change: auto; } }
+#ayuda { position: absolute; right: 24px; bottom: 18px; font-size: 18px; color: #3A3A3C; }
+</style></head>
+<body>
+<div id="tv">
+  <div id="hora"></div>
+  <div id="fecha"></div>
+  <div id="clima" class="dato"><div class="e">Girona</div>
+    <div class="v"><svg width="40" height="28" viewBox="0 0 40 28" style="align-self:center"><path fill="#D4D4D6" d="M11 26.5h19.5a7.5 7.5 0 0 0 .9-14.95A10.5 10.5 0 0 0 11.6 9.3 8.6 8.6 0 0 0 11 26.5Z"/></svg><span class="c">14°</span><span class="t">Nublado</span></div></div>
+  <div id="memoria" class="dato"><div class="e">Memoria</div>
+    <div class="v"><span class="c">1,2</span><span class="t">de 1,8 GB</span></div><div class="barra"><b></b></div></div>
+  <div id="lista"></div>
+  <div id="ayuda">↑ ↓ para moverte · mantén la flecha para recorrer</div>
+</div>
+<script>
+const APPS = [
+  ["LTube", '<svg viewBox="0 0 200 141"><path fill-rule="evenodd" fill="#F2F2F2" d="M38 0H162A38 38 0 0 1 200 38V103A38 38 0 0 1 162 141H38A38 38 0 0 1 0 103V38A38 38 0 0 1 38 0ZM80 40V101L134 70.5Z"/></svg>'],
+  ["YouTube", '<svg viewBox="0 3.5 24 17"><path fill="#E62117" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8Z"/><path fill="#fff" d="M9.5 15.6V8.4l6.3 3.6z"/></svg>'],
+  ["Twitch", '<svg viewBox="1.7 0 20.6 24"><path fill="#9146FF" d="M6 0 1.7 4.3v15.4h5.2V24l4.2-4.3h3.5l7.7-7.7V0z"/><path fill="#fff" d="M20.6 11.1 17.1 14.6h-3.4l-3 3v-3H6.9V1.7h13.7Z"/><path fill="#9146FF" d="M11.6 4.7h1.7v5.1h-1.7zm4.7 0H18v5.1h-1.7z"/></svg>'],
+  ["RTVE Play", '<svg viewBox="0 0 100 40"><text x="50" y="31" text-anchor="middle" font-family="RHD" font-weight="800" font-size="36" fill="#EE7A1E" letter-spacing="-2">rtve</text></svg>'],
+  ["Downloader", '<svg viewBox="-10 0 56 44"><path fill="#EE8A2E" d="M0 0H22A22 22 0 0 1 22 44H0ZM13 9V23H21A7 7 0 0 0 21 9Z"/><path fill="#3A3A3C" d="M-9.4 23H23.4L7 39.4Z"/><path fill="#EE8A2E" d="M-6 23H20L7 36Z"/></svg>'],
+  ["Tienda", '<svg viewBox="0 0 40 20"><path d="M3 6q17 12 34 0" fill="none" stroke="#F49B1A" stroke-width="3.4" stroke-linecap="round"/><path d="M31 3.5l6 2.6-2 6" fill="none" stroke="#F49B1A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'],
+  ["Ajustes", '<svg viewBox="0 0 24 24"><path fill="#CFD0D6" fill-rule="evenodd" d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.4-2.5.1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L14.5 2h-4l-.4 3a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6 10l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5Z"/></svg>'],
+];
+
+/* ── Parámetros de la lupa (en px a 1920×1080) ── */
+const H_MAX = 180;      // alto de la tarjeta bajo la lupa (90 dp)
+const H_MIN = 64;       // alto de las que están lejos (32 dp)
+const RADIO = 2.4;      // alcance de la lupa, en filas: a 2,4 filas ya no agranda
+const HUECO = 0.16;     // separación entre filas, proporcional al alto de cada una
+const CENTRO_Y = 540;   // el bloque se mantiene centrado en vertical
+// Muelle crítico (sin rebote): rigidez 260 → se asienta en ~0,3 s y conserva la velocidad si se interrumpe.
+const RIGIDEZ = 260, AMORT = 2 * Math.sqrt(RIGIDEZ);
+
+// Campana de coseno, la misma forma que la ampliación del Dock: plana arriba, sin picos.
+const campana = d => d >= RADIO ? 0 : (Math.cos(Math.PI * d / RADIO) + 1) / 2;
+
+const lista = document.getElementById("lista");
+const filas = APPS.map(([n, svg]) => {
+  const el = document.createElement("div"); el.className = "fila";
+  el.innerHTML = `<div class="tarjeta">${svg}</div><div class="nombre"><span>${n}</span></div>`;
+  lista.appendChild(el); return el;
+});
+const nombres = filas.map(f => f.querySelector(".nombre span"));
+const tarjetas = filas.map(f => f.querySelector(".tarjeta"));
+
+let objetivo = 0, p = 0, v = 0, ultimo = performance.now(), animando = false;
+const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function pintar() {
+  // Alto de cada fila según su distancia a la lupa (p es continuo).
+  const g = filas.map((_, i) => campana(Math.abs(i - p)));
+  const h = g.map(k => H_MIN + (H_MAX - H_MIN) * k);
+  const total = h.reduce((a, b) => a + b, 0) + h.slice(0, -1).reduce((a, b) => a + b * HUECO, 0);
+  let y = CENTRO_Y - total / 2;
+  filas.forEach((el, i) => {
+    const s = h[i] / H_MAX;
+    el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
+    // El nombre pasa de gris (#8C8C8E ≈ 55 %) a blanco según lo cerca que esté de la lupa.
+    nombres[i].style.opacity = (0.46 + 0.54 * Math.pow(g[i], 1.5)).toFixed(3);
+    // El anillo solo existe en la fila elegida y aparece cuando la lupa casi ha llegado.
+    tarjetas[i].style.setProperty("--anillo", i === objetivo ? Math.max(0, 1 - Math.abs(i - p) * 3).toFixed(3) : 0);
+    y += h[i] * (1 + HUECO);
+  });
+}
+
+function paso(ahora) {
+  const dt = Math.min(0.032, (ahora - ultimo) / 1000); ultimo = ahora;
+  const a = RIGIDEZ * (objetivo - p) - AMORT * v;
+  v += a * dt; p += v * dt;
+  if (Math.abs(objetivo - p) < 0.0005 && Math.abs(v) < 0.001) { p = objetivo; v = 0; animando = false; pintar(); return; }
+  pintar(); requestAnimationFrame(paso);
+}
+function ir(n) {
+  objetivo = Math.max(0, Math.min(filas.length - 1, n));
+  if (reducido) { p = objetivo; v = 0; pintar(); return; }
+  if (!animando) { animando = true; ultimo = performance.now(); requestAnimationFrame(paso); }
+}
+addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); ir(objetivo + 1); }
+  if (e.key === "ArrowUp") { e.preventDefault(); ir(objetivo - 1); }
+});
+
+// Reloj
+function reloj() {
+  const d = new Date();
+  document.getElementById("hora").innerHTML = String(d.getHours()).padStart(2, "0") + "<i>:</i>" + String(d.getMinutes()).padStart(2, "0");
+  document.getElementById("fecha").textContent = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+}
+reloj(); setInterval(reloj, 1000);
+
+// Escalado a la ventana
+const tv = document.getElementById("tv");
+const escalar = () => tv.style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`;
+addEventListener("resize", escalar); escalar();
+
+// ?foco=n para capturas
+const q = new URLSearchParams(location.search);
+objetivo = p = +(q.get("foco") || 0);
+pintar();
+</script>
+</body></html>

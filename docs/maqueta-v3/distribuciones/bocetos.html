@@ -1,0 +1,104 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
+@font-face{font-family:RHD;src:url(../assets/RedHatDisplay-VF.ttf);font-weight:300 900}
+@font-face{font-family:RHT;src:url(../assets/RedHatText-VF.ttf);font-weight:300 700}
+body{margin:0;background:#050505;width:1920px;font-family:RHT;color:#f2f2f2}
+#hoja{display:grid;grid-template-columns:repeat(3,600px);gap:30px 30px;padding:30px}
+.ficha .tit{font-size:22px;margin:10px 2px 0;color:#d8d8da}.ficha .tit b{font-family:RHD;font-weight:500;color:#8c8c8e;margin-right:10px}
+.marco{width:600px;height:338px;overflow:hidden;border-radius:6px;position:relative}
+.tv{position:absolute;left:0;top:0;width:1920px;height:1080px;transform:scale(.3125);transform-origin:0 0;background:linear-gradient(180deg,#19191a,#08080a)}
+.t{position:absolute;border-radius:12px;background:linear-gradient(180deg,#4e4e50,#323234);display:grid;place-items:center;box-shadow:0 10px 24px -8px #000}
+.t.f{outline:4px solid #f2f2f2;outline-offset:10px}.t svg{width:46%;height:46%}
+.h{position:absolute;font-family:RHD;font-weight:300;line-height:1}.d{position:absolute;color:#8c8c8e}
+.n{position:absolute;color:#8c8c8e;font-size:28px}
+</style></head><body><div id="hoja"></div><script>
+const I={
+ltube:'<svg viewBox="0 0 200 141"><path fill-rule="evenodd" fill="#f2f2f2" d="M38 0H162A38 38 0 0 1 200 38V103A38 38 0 0 1 162 141H38A38 38 0 0 1 0 103V38A38 38 0 0 1 38 0ZM80 40V101L134 70.5Z"/></svg>',
+youtube:'<svg viewBox="0 3.5 24 17"><path fill="#E62117" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8Z"/><path fill="#fff" d="M9.5 15.6V8.4l6.3 3.6z"/></svg>',
+twitch:'<svg viewBox="1.7 0 20.6 24"><path fill="#9146FF" d="M6 0 1.7 4.3v15.4h5.2V24l4.2-4.3h3.5l7.7-7.7V0z"/><path fill="#fff" d="M20.6 11.1 17.1 14.6h-3.4l-3 3v-3H6.9V1.7h13.7Z"/><path fill="#9146FF" d="M11.6 4.7h1.7v5.1h-1.7zm4.7 0H18v5.1h-1.7z"/></svg>',
+rtve:'<svg viewBox="0 0 100 40"><text x="50" y="31" text-anchor="middle" font-family="RHD" font-weight="800" font-size="36" fill="#EE7A1E" letter-spacing="-2">rtve</text></svg>',
+dl:'<svg viewBox="-10 0 56 44"><path fill="#EE8A2E" d="M0 0H22A22 22 0 0 1 22 44H0ZM13 9V23H21A7 7 0 0 0 21 9Z"/><path fill="#323234" d="M-9.4 23H23.4L7 39.4Z"/><path fill="#EE8A2E" d="M-6 23H20L7 36Z"/></svg>',
+tienda:'<svg viewBox="0 0 40 20"><path d="M3 6q17 12 34 0" fill="none" stroke="#F49B1A" stroke-width="3.4" stroke-linecap="round"/><path d="M31 3.5l6 2.6-2 6" fill="none" stroke="#F49B1A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ajustes:'<svg viewBox="0 0 24 24"><path fill="#cfd0d6" fill-rule="evenodd" d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.4-2.5.1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L14.5 2h-4l-.4 3a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6 10l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5Z"/></svg>'};
+const A=['ltube','youtube','twitch','rtve','dl','tienda','ajustes'];
+const N={ltube:'LTube',youtube:'YouTube',twitch:'Twitch',rtve:'RTVE Play',dl:'Downloader',tienda:'Tienda',ajustes:'Ajustes'};
+const t=(a,x,y,w,h,f,r)=>`<div class="t${f?' f':''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${r!=null?`border-radius:${r}px`:''}">${I[a]}</div>`;
+const hora=(x,y,s,al='left')=>`<div class="h" style="left:${al=='right'?'auto':x+'px'};right:${al=='right'?(1920-x)+'px':'auto'};top:${y}px;font-size:${s}px;text-align:${al}">21:47</div>`;
+const fecha=(x,y,al='left')=>`<div class="d" style="${al=='right'?'right:'+(1920-x):'left:'+x}px;top:${y}px;font-size:28px">jueves, 4 de diciembre</div>`;
+const clima=(x,y,al='left')=>`<div class="d" style="${al=='right'?'right:'+(1920-x):'left:'+x}px;top:${y}px;font-size:28px;text-align:${al}">Girona<br><span style="font-family:RHD;font-weight:300;font-size:44px;color:#f2f2f2">☁ 14°</span> Nublado</div>`;
+const mem=(x,y,al='left')=>`<div class="d" style="${al=='right'?'right:'+(1920-x):'left:'+x}px;top:${y}px;font-size:28px;text-align:${al}">Memoria<br><span style="font-family:RHD;font-weight:300;font-size:44px;color:#f2f2f2">1,2</span> de 1,8 GB</div>`;
+const nom=(x,y,s)=>`<div class="n" style="left:${x}px;top:${y}px;color:#f2f2f2">${s}</div>`;
+const fila=(x0,y,w,h,g,f=0,arr=A)=>arr.map((a,i)=>t(a,x0+i*(w+g),y,w,h,i===f)).join('');
+const L=[
+['Fila única baja', ()=>hora(180,140,150)+fecha(186,300)+fila(180,700,196,110,32)+nom(180,840,'LTube')+clima(1740,140,'right')+mem(1740,940,'right')],
+['Protagonista + resto', ()=>t('ltube',180,300,720,405,1)+[1,2,3,4,5,6].map((k,i)=>t(A[k],960+(i%3)*270,300+Math.floor(i/3)*215,240,135)).join('')+hora(1740,90,80,'right')+fecha(1740,180,'right')+mem(180,900)+clima(1740,900,'right')],
+['Columna lateral', ()=>A.map((a,i)=>t(a,180,110+i*126,150,100,i===0)).join('')+nom(360,140,'LTube')+hora(1740,330,260,'right')+fecha(1740,600,'right')+clima(1740,860,'right')+mem(1100,860,'right')],
+['Dock abajo, reloj gigante', ()=>hora(960,250,330,'left').replace('left:960px','left:0;right:0').replace('text-align:left','text-align:center')+`<div class="d" style="left:0;right:0;text-align:center;top:600px;font-size:32px">jueves, 4 de diciembre · Girona 14° Nublado</div>`+fila(552,850,96,96,24,0).replace(/border-radius:/g,'')],
+['Mosaico asimétrico', ()=>t('ltube',180,280,560,500,1)+t('youtube',770,280,560,235)+t('twitch',1360,280,380,235)+t('rtve',770,545,270,235)+t('dl',1070,545,260,235)+t('tienda',1360,545,180,235)+t('ajustes',1570,545,170,235)+hora(1740,90,90,'right')+fecha(180,120)+mem(180,880)+clima(1740,880,'right')],
+['Rincón inferior derecho', ()=>hora(180,150,200)+fecha(186,370)+clima(186,460)+mem(186,600)+[0,1,2,3,4,5,6].map(i=>t(A[i],1020+(i%4)*184,640+Math.floor(i/4)*120,168,95,i===0)).join('')],
+['Línea de horizonte', ()=>`<div style="position:absolute;left:180px;right:180px;top:640px;height:2px;background:#2a2a2c"></div>`+A.map((a,i)=>t(a,180+i*232,540,200,200,i===0,100)).join('')+hora(180,170,140)+fecha(186,320)+clima(1740,170,'right')+mem(1740,880,'right')],
+['Dos filas escalonadas', ()=>[0,1,2,3].map(i=>t(A[i],180+i*420,300,380,214,i===0)).join('')+[4,5,6].map(i=>t(A[i],390+(i-4)*420,560,380,214)).join('')+hora(1740,100,90,'right')+fecha(1740,200,'right')+mem(180,900)+clima(1740,900,'right')],
+['Foco grande, resto en miniatura', ()=>t('ltube',180,240,960,540,1)+A.slice(1).map((a,i)=>t(a,1220+(i%2)*270,240+Math.floor(i/2)*185,250,160)).join('')+nom(180,820,'LTube')+hora(1740,830,90,'right')+fecha(1740,930,'right')],
+['Lista tipográfica', ()=>A.map((a,i)=>t(a,1100,150+i*112,120,90,i===0)+`<div style="position:absolute;left:1250px;top:${170+i*112}px;font-size:${i===0?44:38}px;color:${i===0?'#f2f2f2':'#5e5e61'}">${N[a]}</div>`).join('')+hora(180,150,200)+fecha(186,370)+clima(186,760)+mem(500,760)],
+['Pantalla partida', ()=>`<div style="position:absolute;left:0;top:0;width:700px;height:1080px;background:#0c0c0d"></div>`+hora(120,180,180)+fecha(126,380)+clima(126,640)+mem(126,820)+[0,1,2,3,4,5,6].map(i=>t(A[i],820+(i%2)*470,120+Math.floor(i/2)*230,440,200,i===0)).join('')],
+['Pósteres verticales', ()=>A.map((a,i)=>t(a,180+i*228,330,200,330,i===0)).join('')+nom(180,690,'LTube')+hora(180,100,110)+fecha(186,225)+mem(180,900)+clima(1740,900,'right')],
+['Cuadrados grandes, estilo móvil', ()=>[0,1,2,3].map(i=>t(A[i],360+i*320,230,280,280,i===0,56)).join('')+[4,5,6].map(i=>t(A[i],520+(i-4)*320,580,280,280,0,56)).join('')+hora(1740,80,80,'right')+mem(180,940)+clima(1740,940,'right')],
+['Una app a pantalla casi completa', ()=>t('ltube',380,180,1160,652,1)+`<div style="position:absolute;left:0;right:0;top:880px;text-align:center;font-size:40px">LTube</div><div style="position:absolute;left:0;right:0;top:950px;text-align:center;letter-spacing:14px;color:#5e5e61;font-size:30px">● ○ ○ ○ ○ ○ ○</div><div style="position:absolute;left:180px;top:470px;font-size:80px;color:#3a3a3c">‹</div><div style="position:absolute;right:180px;top:470px;font-size:80px;color:#3a3a3c">›</div>`+hora(1740,60,70,'right')],
+['Dos favoritas + estante', ()=>t('ltube',180,250,760,428,1)+t('youtube',980,250,760,428)+fila(180,760,215,121,32,-1,A.slice(2)).replace(/left:(\d+)px/g,(m,x)=>'left:'+(+x+0)+'px')+hora(1740,90,80,'right')+fecha(180,120)+clima(1740,940,'right')],
+];
+
+const L2=[
+['Escalera en diagonal', ()=>A.map((a,i)=>t(a,180+i*200,180+i*105,260,146,i===0)).join('')+hora(1740,90,110,'right')+fecha(1740,215,'right')+mem(180,900)+clima(1740,900,'right')],
+['Núcleo centrado compacto', ()=>`<div class="h" style="left:0;right:0;top:150px;text-align:center;font-size:96px">21:47</div><div class="d" style="left:0;right:0;top:265px;text-align:center;font-size:28px">jueves, 4 de diciembre</div>`+[0,1,2,3].map(i=>t(A[i],540+i*220,400,200,112,i===0)).join('')+[4,5,6].map(i=>t(A[i],650+(i-4)*220,540,200,112)).join('')+mem(180,900)+clima(1740,900,'right')],
+['Arco suave', ()=>A.map((a,i)=>{const x=180+i*240, y=560+Math.pow((i-3)/3,2)*-150+150; return t(a,x,y,200,200,i===0,100)}).join('')+`<div class="h" style="left:0;right:0;top:200px;text-align:center;font-size:150px">21:47</div>`+mem(180,940)+clima(1740,940,'right')],
+['Apps arriba, reloj abajo', ()=>fila(180,110,196,110,32)+hora(180,640,260)+fecha(190,920)+clima(1740,780,'right')+mem(1740,920,'right')],
+['Cinemascope apilado', ()=>A.map((a,i)=>t(a,1000,60+i*140,740,118,i===0)).join('')+hora(180,160,220)+fecha(190,400)+clima(190,700)+mem(190,860)],
+['Tríptico', ()=>A.map((a,i)=>t(a,760,70+i*136,400,118,i===0)).join('')+hora(180,180,140)+fecha(186,340)+clima(1740,180,'right')+mem(1740,340,'right')],
+['Importancia decreciente', ()=>t('ltube',180,380,520,292,1)+t('youtube',740,425,400,225)+t('twitch',1180,455,300,169)+t('rtve',1520,475,220,124)+t('dl',1180,660,160,90)+t('tienda',1380,660,160,90)+t('ajustes',1580,660,160,90)+hora(180,120,110)+fecha(186,245)+clima(1740,120,'right')+mem(180,900)],
+['Círculos en dos filas', ()=>[0,1,2,3].map(i=>t(A[i],420+i*300,250,240,240,i===0,120)).join('')+[4,5,6].map(i=>t(A[i],570+(i-4)*300,560,240,240,0,120)).join('')+hora(1740,90,80,'right')+mem(180,940)+clima(1740,940,'right')],
+['El reloj es una tarjeta más', ()=>`<div class="t" style="left:180px;top:200px;width:560px;height:420px;display:block;padding:40px;box-sizing:border-box"><div style="font-family:RHD;font-weight:300;font-size:150px;line-height:1">21:47</div><div style="color:#8c8c8e;font-size:30px;margin-top:20px">jueves, 4 de diciembre</div><div style="margin-top:70px;font-size:30px;color:#8c8c8e">☁ <span style="font-family:RHD;font-size:48px;color:#f2f2f2">14°</span> Nublado · Girona</div></div>`+[0,1,2,3,4,5,6].map(i=>{const c=i<3?i:(i-3)%4, r=i<3?0:1; return i<3?t(A[i],780+i*330,200,300,195,i===0):t(A[i],780+((i-3)%4)*247,425,222,195)}).join('')+mem(180,900)],
+['Pestañas de texto', ()=>t('ltube',560,170,800,450,1)+`<div style="position:absolute;left:0;right:0;top:720px;display:flex;justify-content:center;gap:56px;font-size:36px">`+A.map((a,i)=>`<span style="color:${i?'#5e5e61':'#f2f2f2'};${i?'':'border-bottom:3px solid #f2f2f2;padding-bottom:10px'}">${N[a]}</span>`).join('')+`</div>`+hora(180,70,70)+clima(1740,70,'right')+mem(180,940)],
+];
+const pagina2 = location.hash === '#2';
+
+// Fila decreciente: anchos geométricos (razón r), alineación 'base' | 'centro' | 'techo'
+const ajusta=(ancho,r,g,n)=>(ancho-g*(n-1))*(1-r)/(1-Math.pow(r,n));
+const dec=(x0,y,ancho,r,g,al,dir=1,arr=A)=>{let x=x0, out='', w=ajusta(ancho,r,g,arr.length);
+  arr.forEach((a,i)=>{const h=w*9/16, yy=al==='base'?y-h:al==='techo'?y:y-h/2;
+    out+=t(a,dir>0?x:x-w,yy,w,h,i===0); x+=dir*(w+g); w*=r;}); return out;};
+const L3=[
+['Base común, razón 0,78', ()=>dec(180,720,1560,.78,28,'base')+hora(180,120,110)+fecha(186,245)+clima(1740,120,'right')+mem(180,900)],
+['Eje central, razón 0,72', ()=>dec(180,560,1560,.72,30,'centro')+hora(1740,110,90,'right')+fecha(1740,215,'right')+mem(180,900)+clima(1740,900,'right')],
+['Techo común', ()=>dec(180,340,1560,.78,28,'techo')+hora(180,110,110)+fecha(186,235)+mem(180,900)+clima(1740,900,'right')],
+['Desde la derecha, junto al reloj', ()=>dec(1740,740,1560,.78,28,'base',-1)+hora(1740,110,110,'right')+fecha(1740,235,'right')+clima(180,110)+mem(180,900)],
+['Espiral áurea', ()=>t('ltube',180,240,700,600,1)+t('youtube',900,240,440,372)+t('twitch',1360,240,380,230)+t('rtve',1360,490,230,122)+t('dl',1610,490,130,122)+t('tienda',1360,632,160,90)+t('ajustes',1540,632,100,90)+hora(1740,90,80,'right')+fecha(180,150)+mem(180,900)+clima(1740,900,'right')],
+['Columna decreciente', ()=>{let y=100,o='',w=(880-18*6)*16/9*(1-.8)/(1-Math.pow(.8,7));A.forEach((a,i)=>{const h=w*9/16;o+=t(a,180,y,w,h,i===0);y+=h+18;w*=.8});return o+hora(1740,140,200,'right')+fecha(1740,360,'right')+clima(1740,760,'right')+mem(1740,900,'right')}],
+['Diagonal decreciente', ()=>{let x=180,y=170,w=ajusta(1560,.74,24,7),o='';A.forEach((a,i)=>{const h=w*9/16;o+=t(a,x,y,w,h,i===0);x+=w+24;y+=h*.55;w*=.74});return o+hora(1740,90,90,'right')+fecha(1740,195,'right')+mem(180,900)}],
+['Dos escalones', ()=>dec(180,600,1560,.82,28,'base',1,A.slice(0,3))+dec(180,820,1000,.86,24,'base',1,A.slice(3))+hora(1740,110,110,'right')+fecha(1740,235,'right')+mem(180,900)+clima(1740,900,'right')],
+['El reloj abre la escala', ()=>`<div class="h" style="left:180px;top:300px;font-size:250px">21:47</div><div class="d" style="left:190px;top:570px;font-size:30px">jueves, 4 de diciembre</div>`+dec(1000,720,740,.8,20,'base')+mem(180,900)+clima(1740,120,'right')],
+['Proporción suave, casi rejilla', ()=>dec(180,680,1560,.92,30,'base')+hora(180,140,120)+fecha(186,275)+clima(1740,140,'right')+mem(180,900)],
+];
+const pagina3 = location.hash === '#3';
+
+// Lista decreciente: icono (alto h) + nombre (tamaño f); cada fila es r veces la anterior.
+const lista=(x,y,h0,r,gap,opt={})=>{let h=h0,o='',yy=y;
+  A.forEach((a,i)=>{const w=h*(opt.ratio||16/9), f=Math.max(h*(opt.texto||.42),24), c=i?'#8c8c8e':'#f2f2f2';
+    const al=opt.derecha;
+    if(!opt.sinIcono) o+=t(a,al?x-w:x,yy,w,h,i===0);
+    const tx=opt.sinIcono?x:(al?x-w-24:x+w+28);
+    o+=`<div style="position:absolute;${al?'right:'+(1920-tx):'left:'+tx}px;top:${yy+h/2-f*.62}px;font-size:${f}px;line-height:1.2;color:${c};font-family:${i===0?'RHD':'RHT'};font-weight:${i===0?400:400};white-space:nowrap">${N[a]}</div>`;
+    yy+=h+gap*h/h0; h*=r;}); return o;};
+const L4=[
+['Lista a la derecha, decrece hacia abajo', ()=>lista(1000,120,150,.82,26)+hora(180,150,200)+fecha(186,370)+clima(186,760)+mem(500,760)],
+['Lista a la izquierda, info a la derecha', ()=>lista(180,110,160,.8,24)+hora(1740,150,200,'right')+fecha(1740,370,'right')+clima(1740,780,'right')+mem(1740,920,'right')],
+['Solo nombres, sin tarjetas', ()=>lista(980,140,150,.8,20,{sinIcono:1,texto:.62})+hora(180,150,200)+fecha(186,370)+clima(186,760)+mem(500,760)],
+['Icono cuadrado y nombre', ()=>lista(1000,110,150,.82,26,{ratio:1,texto:.4})+hora(180,150,200)+fecha(186,370)+clima(186,760)+mem(500,760)],
+['Alineada al eje derecho', ()=>lista(1740,120,150,.82,26,{derecha:1})+hora(180,150,200)+fecha(186,370)+clima(186,760)+mem(500,760)],
+['Protagonista + lista', ()=>t('ltube',180,250,820,461,1)+`<div style="position:absolute;left:180px;top:740px;font-family:RHD;font-size:56px">LTube</div>`+(()=>{let o='',h=110,y=250;A.slice(1).forEach((a,i)=>{o+=t(a,1080,y,h*16/9,h)+`<div style="position:absolute;left:${1110+h*16/9}px;top:${y+h/2-h*.25}px;font-size:${Math.max(h*.42,24)}px;color:#8c8c8e">${N[a]}</div>`;y+=h+22;h*=.86});return o})()+hora(1740,90,80,'right')+fecha(180,140)+mem(180,900)],
+['Centrada bajo el reloj', ()=>`<div class="h" style="left:0;right:0;top:80px;text-align:center;font-size:110px">21:47</div>`+(()=>{let o='',h=120,y=270;A.forEach((a,i)=>{const w=h*16/9,f=Math.max(h*.42,24);o+=t(a,960-w-20,y,w,h,i===0)+`<div style="position:absolute;left:980px;top:${y+h/2-f*.62}px;font-size:${f}px;color:${i?'#8c8c8e':'#f2f2f2'}">${N[a]}</div>`;y+=h+18;h*=.82});return o})()+mem(180,920)+clima(1740,920,'right')],
+['Con líneas de separación', ()=>lista(1000,120,140,.84,40)+(()=>{let o='',h=140,y=120;for(let i=0;i<6;i++){y+=h+40*h/140;o+=`<div style="position:absolute;left:1000px;right:180px;top:${y-20*h/140}px;height:2px;background:#232325"></div>`;h*=.84}return o})()+hora(180,150,200)+fecha(186,370)+clima(186,760)+mem(500,760)],
+['Dos columnas: tres grandes y lista', ()=>[0,1,2].map(i=>{const h=[230,180,140][i],y=[120,380,590][i];return t(A[i],180,y,h*16/9,h,i===0)+`<div style="position:absolute;left:${210+h*16/9}px;top:${y+h/2-28}px;font-size:${[52,44,38][i]}px;color:${i?'#8c8c8e':'#f2f2f2'};font-family:RHD">${N[A[i]]}</div>`}).join('')+A.slice(3).map((a,i)=>t(a,1100,560+i*92,120,68)+`<div style="position:absolute;left:1250px;top:${574+i*92}px;font-size:30px;color:#5e5e61">${N[a]}</div>`).join('')+hora(1740,120,110,'right')+fecha(1740,245,'right')+mem(180,940)],
+['Lista horizontal con nombres debajo', ()=>{let o='',w=ajusta(1560,.8,26,7),x=180;A.forEach((a,i)=>{const h=w*9/16,f=Math.max(w*.1,22);o+=t(a,x,700-h,w,h,i===0)+`<div style="position:absolute;left:${x}px;top:722px;font-size:${f}px;color:${i?'#8c8c8e':'#f2f2f2'};white-space:nowrap">${N[a]}</div>`;x+=w+26;w*=.8});return o+hora(180,130,140)+fecha(186,290)+clima(1740,130,'right')+mem(180,920)}],
+];
+const pagina4 = location.hash === '#4';
+document.getElementById('hoja').innerHTML=(pagina4?L4:pagina3?L3:pagina2?L2:L).map(([n,f],i)=>`<div class="ficha"><div class="marco"><div class="tv">${f()}</div></div><div class="tit"><b>${pagina4?'M'+(i+1):pagina3?'22.'+(i+1):i+1+(pagina2?15:0)}</b>${n}</div></div>`).join('');
+</script></body></html>
