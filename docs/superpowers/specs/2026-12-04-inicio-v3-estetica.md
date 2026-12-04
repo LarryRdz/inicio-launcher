@@ -8,6 +8,23 @@ Si vas a diseñar, maquetar o montar algo de Inicio v3, léelo entero antes de e
 Lo marcado como **[decisión del diseñador]** no lo dijo el usuario: es una interpretación razonada que se
 puede corregir. Todo lo demás son palabras o decisiones suyas.
 
+> ## Estado vigente (4-dic, tarde): manda sobre lo que hay debajo
+> - **Base elegida: `docs/maqueta-v3/m1.html`.** La maqueta final se construye sobre este boceto **sin cambiarlo**;
+>   el usuario pedirá los cambios después. Todos los valores ajustables están al principio del archivo
+>   (bloque `:root` del CSS y bloque «Ajustes de la lupa» del JS).
+> - **Distribución M1**: reloj, fecha, clima y memoria a la izquierda; a la derecha, una **lista vertical de apps
+>   con nombre**, ordenada por uso, con **lupa al estilo del Dock de Apple**: la app enfocada se agranda y las
+>   vecinas decrecen con la distancia; la lupa viaja de forma continua con un muelle sin rebote.
+> - **Iconos sin caja** en reposo, en gris. Solo la app elegida recibe su **color** y una **placa de grafito
+>   satinado** con grano. Sin anillo de foco. Icono al 62 % de su tarjeta, con aire en los bordes.
+> - **Del pack ICONOS solo se toman el satinado y el color**; nada de su lógica de construcción (relieve, luz
+>   diagonal, huecos). La sección 5 de abajo queda superada en ese punto.
+> - **SmartTube fuera** (el usuario usa LTube; hay que desinstalarlo). LTube usa su propio logo (rectángulo
+>   redondeado con triángulo calado), rediseñado cuando se haga el pack.
+> - **Personalizar sale por la derecha.**
+> - Pendiente: pack de iconos definitivo, menú de pulsación larga y Personalizar dentro de M1.
+> - Descartados: rejilla 4×2 de `index.html` (queda como referencia) y la variante sin nombres `m1-iconos.html`.
+
 ## 1. La idea en una frase
 Una superficie oscura, plana y quieta donde solo viven lo esencial y unas tarjetas de material satinado
 hechas a mano; la calidad se nota en el detalle y en cómo aparecen las cosas, nunca en efectos.

@@ -3,6 +3,14 @@
 <style>
 @font-face { font-family: "RHD"; src: url("assets/RedHatDisplay-VF.ttf"); font-weight: 300 900; }
 @font-face { font-family: "RHT"; src: url("assets/RedHatText-VF.ttf"); font-weight: 300 700; }
+/* ═══ Ajustes visuales: todo lo que se puede querer cambiar está aquí ═══ */
+:root {
+  --icono: 62%;            /* tamaño del icono dentro de su tarjeta (el resto es aire) */
+  --placa-radio: 18px;     /* esquina de la placa satinada */
+  --tinta-1: #F2F2F2;      /* texto principal */
+  --tinta-2: #8C8C8E;      /* texto secundario */
+  --tinta-3: #5E5E61;      /* etiquetas */
+}
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
 body { display: grid; place-items: center; }
@@ -31,14 +39,14 @@ body { display: grid; place-items: center; }
   transform-origin: 0 0; will-change: transform; white-space: nowrap; }
 .tarjeta { position: relative; width: 320px; height: 180px; flex: none; }
 /* Placa de grafito satinado: solo existe bajo la lupa. Filo de luz arriba, sombra de contacto corta. */
-.placa { position: absolute; inset: 0; border-radius: 18px; opacity: 0;
+.placa { position: absolute; inset: 0; border-radius: var(--placa-radio); opacity: 0;
   background: linear-gradient(180deg, #4A4A4C 0%, #3B3B3D 48%, #313133 100%);
   box-shadow: inset 0 1.5px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.35),
               0 3px 4px rgba(0,0,0,.45), 0 24px 40px -18px rgba(0,0,0,.7); }
 .placa::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: url("assets/grano.png") 0 0 / 128px; mix-blend-mode: soft-light; opacity: .55; }
 /* Icono en dos capas fijas: gris y color. Solo cambia la opacidad de la de color. */
-.icono { position: absolute; left: 27%; top: 27%; width: 46%; height: 46%; }
+.icono { position: absolute; left: calc((100% - var(--icono)) / 2); top: calc((100% - var(--icono)) / 2); width: var(--icono); height: var(--icono); }
 .icono svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .icono .gris { filter: grayscale(1) brightness(.62) contrast(.9); }
 .icono .color { opacity: 0; }
@@ -69,7 +77,7 @@ const APPS = [
   ["Ajustes", '<svg viewBox="0 0 24 24"><path fill="#CFD0D6" fill-rule="evenodd" d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.4-2.5.1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L14.5 2h-4l-.4 3a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6 10l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5Z"/></svg>'],
 ];
 
-/* ── Parámetros de la lupa (en px a 1920×1080) ── */
+/* ═══ Ajustes de la lupa (en px a 1920×1080): tamaño, alcance y velocidad ═══ */
 const H_MAX = 180;      // alto de la tarjeta bajo la lupa (90 dp)
 const H_MIN = 64;       // alto de las que están lejos (32 dp)
 const RADIO = 2.4;      // alcance de la lupa, en filas: a 2,4 filas ya no agranda
