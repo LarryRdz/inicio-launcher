@@ -13,7 +13,7 @@ body { display: grid; place-items: center; }
 /* Lado izquierdo: reloj, fecha y, abajo, clima y memoria (M1) */
 #hora { position: absolute; left: 180px; top: 120px; font-family: "RHD"; font-weight: 300; font-size: 200px;
   line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-#hora i { font-style: normal; color: #8C8C8E; }
+#hora i { font-style: normal; color: #6E6E71; display: inline-block; transform: translateY(-.06em); margin: 0 .01em; }
 #fecha { position: absolute; left: 188px; top: 340px; font-size: 32px; color: #8C8C8E; }
 .dato { position: absolute; top: 852px; }
 .dato .e { font-size: 22px; color: #5E5E61; }
@@ -29,18 +29,23 @@ body { display: grid; place-items: center; }
 #lista { position: absolute; left: 1000px; top: 0; width: 740px; height: 1080px; }
 .fila { position: absolute; left: 0; top: 0; height: 180px; display: flex; align-items: center; gap: 34px;
   transform-origin: 0 0; will-change: transform; white-space: nowrap; }
-.tarjeta { position: relative; width: 320px; height: 180px; border-radius: 16px; flex: none;
-  background: linear-gradient(180deg, #4E4E50, #3A3A3C 55%, #303032);
-  box-shadow: 0 2px 2px rgba(0,0,0,.5), 0 18px 30px -10px rgba(0,0,0,.6); display: grid; place-items: center; }
-.tarjeta::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
-  background: url("assets/grano.png") 0 0 / 128px; mix-blend-mode: soft-light; opacity: .5; }
-.tarjeta::after { content: ""; position: absolute; inset: -9px; border-radius: 22px; box-shadow: 0 0 0 3px #F2F2F2;
-  opacity: var(--anillo, 0); }
-.tarjeta svg { width: 46%; height: 46%; position: relative; }
-.nombre { font-size: 64px; line-height: 1; letter-spacing: -.005em; }
+.tarjeta { position: relative; width: 320px; height: 180px; flex: none; }
+/* Placa de grafito satinado: solo existe bajo la lupa. Filo de luz arriba, sombra de contacto corta. */
+.placa { position: absolute; inset: 0; border-radius: 18px; opacity: 0;
+  background: linear-gradient(180deg, #4A4A4C 0%, #3B3B3D 48%, #313133 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.35),
+              0 3px 4px rgba(0,0,0,.45), 0 24px 40px -18px rgba(0,0,0,.7); }
+.placa::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: url("assets/grano.png") 0 0 / 128px; mix-blend-mode: soft-light; opacity: .55; }
+/* Icono en dos capas fijas: gris y color. Solo cambia la opacidad de la de color. */
+.icono { position: absolute; left: 27%; top: 27%; width: 46%; height: 46%; }
+.icono svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.icono .gris { filter: grayscale(1) brightness(.62) contrast(.9); }
+.icono .color { opacity: 0; }
+.nombre { font-family: "RHD"; font-weight: 400; font-size: 66px; line-height: 1; letter-spacing: -.012em; }
 .nombre span { color: #F2F2F2; }
 @media (prefers-reduced-motion: reduce) { .fila { will-change: auto; } }
-#ayuda { position: absolute; right: 24px; bottom: 18px; font-size: 18px; color: #3A3A3C; }
+#ayuda { display: none; }
 </style></head>
 <body>
 <div id="tv">
@@ -79,11 +84,12 @@ const campana = d => d >= RADIO ? 0 : (Math.cos(Math.PI * d / RADIO) + 1) / 2;
 const lista = document.getElementById("lista");
 const filas = APPS.map(([n, svg]) => {
   const el = document.createElement("div"); el.className = "fila";
-  el.innerHTML = `<div class="tarjeta">${svg}</div><div class="nombre"><span>${n}</span></div>`;
+  el.innerHTML = `<div class="tarjeta"><div class="placa"></div><div class="icono">${svg.replace("<svg", '<svg class="gris"')}${svg.replace("<svg", '<svg class="color"')}</div></div><div class="nombre"><span>${n}</span></div>`;
   lista.appendChild(el); return el;
 });
 const nombres = filas.map(f => f.querySelector(".nombre span"));
-const tarjetas = filas.map(f => f.querySelector(".tarjeta"));
+const placas = filas.map(f => f.querySelector(".placa"));
+const colores = filas.map(f => f.querySelector(".color"));
 
 let objetivo = 0, p = 0, v = 0, ultimo = performance.now(), animando = false;
 const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -99,8 +105,12 @@ function pintar() {
     el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
     // El nombre pasa de gris (#8C8C8E ≈ 55 %) a blanco según lo cerca que esté de la lupa.
     nombres[i].style.opacity = (0.46 + 0.54 * Math.pow(g[i], 1.5)).toFixed(3);
-    // El anillo solo existe en la fila elegida y aparece cuando la lupa casi ha llegado.
-    tarjetas[i].style.setProperty("--anillo", i === objetivo ? Math.max(0, 1 - Math.abs(i - p) * 3).toFixed(3) : 0);
+    // La placa es la selección: solo existe a menos de 0,62 filas de la lupa. El color llega antes, con la campana.
+    const d = Math.abs(i - p), cerca = Math.max(0, 1 - d / 0.62);   // a 0,62 filas ya no hay placa
+    placas[i].style.opacity = (cerca * cerca * (3 - 2 * cerca)).toFixed(3);   // smoothstep: entra y sale sin escalón
+    // Color solo en la elegida (a menos de 0,95 filas): sin estados intermedios grises-anaranjados en las vecinas.
+    const tono = Math.max(0, 1 - d / 0.95);
+    colores[i].style.opacity = (tono * tono * (3 - 2 * tono)).toFixed(3);
     y += h[i] * (1 + HUECO);
   });
 }
@@ -137,7 +147,7 @@ addEventListener("resize", escalar); escalar();
 
 // ?foco=n para capturas
 const q = new URLSearchParams(location.search);
-objetivo = p = +(q.get("foco") || 0);
+objetivo = Math.round(+(q.get("p") ?? q.get("foco") ?? 0)); p = +(q.get("p") ?? q.get("foco") ?? 0);
 pintar();
 </script>
 </body></html>
