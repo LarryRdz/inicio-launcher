@@ -10,7 +10,15 @@ Eres el diseñador de la nueva estética de «Inicio», un launcher propio para 
 <!-- Escribe aquí cómo quieres la maqueta: sensación, estilo, colores, referencias, lo que odias, cómo se
      colocan las apps… Todo lo que pongas aquí manda sobre el resto del encargo. -->
 
-[ESCRIBE AQUÍ]
+Quiero algo minimalista elegante pocos elementos solo los esenciales todo plano, fondo negro con colores
+solo el de las apps y algún detalle, negro me refiero a algún fondo obscuro de buena calidad que encuentres,
+que sea MINIMALISTA. Quiero que cuides cada pequeño detalle, NO QUIERO NADA GENERICO […] QUIERO UN ACABADO
+PENSADO CON SU PROCESO DE DISEÑO […] CADA PIXEL CADA ANIMACION ELEGANTE CUIDADA FRAME A FRAME UNA FUENTE
+BIEN ELEGIDA BIEN CUIDADA, ABSOLUTAMENTE TODO.
+
+Lo que salió de la conversación (tarjetas 16:9 con pack de iconos propio en blanco satinado con relieve,
+composición, movimiento estilo «revelado», qué se conserva) está en
+`docs/superpowers/specs/2026-12-04-inicio-v3-estetica.md`. **Léelo: manda sobre este encargo.**
 
 ## Antes de diseñar
 Lee con atención «Cómo la quiero»: es lo más importante del encargo y manda sobre todo lo demás, salvo los
