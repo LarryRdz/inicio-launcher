@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio v3 · maqueta</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* ───────────────────────── Tokens (en px a 1920×1080; dp = px ÷ 2) ───────────────────────── */
+@font-face { font-family: "RHD"; src: url("assets/RedHatDisplay-VF.ttf") format("truetype"); font-weight: 300 900; }
+@font-face { font-family: "RHT"; src: url("assets/RedHatText-VF.ttf") format("truetype"); font-weight: 300 700; }
+
+:root {
+  /* Superficie */
+  --fondo:        #0F0F10;   /* color medio del fondo (la imagen manda) */
+  --tinta-1:      #F2F2F2;   /* texto principal: blanco apagado de ICONOS */
+  --tinta-2:      #8C8C8E;   /* texto secundario */
+  --tinta-3:      #5E5E61;   /* etiquetas y ayudas */
+  --linea:        #262628;   /* pistas de barras */
+  --foco:         #F2F2F2;   /* anillo de foco */
+  --sombra-calida: 26, 18, 20; /* #1A1214, negro cálido de ICONOS */
+  --superficie:   rgba(242,242,242,.075); /* fila enfocada en listas */
+
+  /* Movimiento */
+  --ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-cajon:  cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-mover:  cubic-bezier(0.77, 0, 0.175, 1);
+  --t-foco: 120ms;
+  --t-menu: 220ms;
+  --t-panel: 300ms;
+  --t-cierre: 200ms;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+body { display: grid; place-items: center; }
+
+#tv {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden; flex: none;
+  transform-origin: center center;
+  font-family: "RHT", sans-serif; color: var(--tinta-1);
+  -webkit-font-smoothing: antialiased; font-kerning: normal;
+  font-feature-settings: "kern", "liga";
+}
+
+/* ───────────────────────── Capa de inicio ───────────────────────── */
+.lienzo { background: var(--fondo) url("assets/fondo.png") 0 0 / 1920px 1080px no-repeat; }
+#home {
+  position: absolute; inset: 0;
+  transform-origin: 100% 50%;
+  transition: transform var(--t-cierre) var(--ease-out);
+}
+body.panel-abierto #home { transform: scale(.985); transition: transform var(--t-panel) var(--ease-cajon); }
+
+#velo {
+  position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none;
+  transition: opacity var(--t-cierre) var(--ease-out);
+}
+body.panel-abierto #velo { opacity: .5; transition: opacity var(--t-panel) var(--ease-cajon); }
+
+/* Información secundaria: se apaga cuando hay un menú abierto */
+.info { transition: opacity var(--t-menu) var(--ease-out); }
+body.menu-abierto .info { opacity: .3; }
+
+/* Reloj: arriba a la derecha, eje derecho en x = 1740 */
+#reloj { position: absolute; right: 180px; top: 100px; text-align: right; }
+#hora {
+  font-family: "RHD"; font-weight: 300; font-size: 76px; line-height: 76px;
+  letter-spacing: -.012em; font-variant-numeric: tabular-nums lining-nums;
+  display: flex; justify-content: flex-end; align-items: baseline;
+}
+#hora .dos-puntos { color: var(--tinta-2); padding: 0 .02em; transform: translateY(-.04em); }
+#hora .digito { display: inline-block; }
+#hora .sufijo { font-family: "RHT"; font-size: 26px; font-weight: 400; color: var(--tinta-2); margin-left: 12px; letter-spacing: .01em; }
+#fecha { margin-top: 10px; font-size: 27px; line-height: 34px; color: var(--tinta-2); letter-spacing: .005em; }
+
+/* Cambio de minuto: la cifra nueva se revela de arriba abajo con borde suave (ambiente, 520 ms) */
+.digito.nuevo { animation: cifra 520ms var(--ease-out) both; }
+@keyframes cifra {
+  from { -webkit-mask-position: 0 100%; mask-position: 0 100%; opacity: .2; }
+  to   { -webkit-mask-position: 0 0;    mask-position: 0 0;    opacity: 1; }
+}
+.digito.nuevo {
+  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 60%); mask-image: linear-gradient(180deg, #000 40%, transparent 60%);
+  -webkit-mask-size: 100% 250%; mask-size: 100% 250%;
+}
+
+/* Personalizar: arriba a la izquierda, eje izquierdo en x = 180 */
+#ajustar {
+  position: absolute; left: 164px; top: 112px; height: 52px;
+  display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 12px;
+  color: var(--tinta-3);
+  transition: color var(--t-foco) var(--ease-out);
+}
+#ajustar svg { width: 30px; height: 22px; flex: none; }
+#ajustar .rotulo { font-size: 24px; line-height: 30px; color: var(--tinta-1); }
+#ajustar::after {
+  content: ""; position: absolute; inset: 0; border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--foco); opacity: 0;
+  transition: opacity var(--t-foco) var(--ease-out);
+}
+#ajustar.foco { color: var(--tinta-1); }
+#ajustar.foco::after { opacity: 1; }
+
+/* Memoria y clima: abajo, en espejo */
+.pie { position: absolute; top: 872px; }
+.pie .etiqueta { font-size: 22px; line-height: 28px; color: var(--tinta-3); letter-spacing: .01em; }
+.pie .valor { display: flex; align-items: baseline; gap: 14px; margin-top: 8px; }
+.pie .cifra { font-family: "RHD"; font-weight: 300; font-size: 44px; line-height: 44px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.pie .texto { font-size: 26px; color: var(--tinta-2); }
+#memoria { left: 180px; }
+#memoria .barra { width: 168px; height: 4px; border-radius: 2px; background: var(--linea); margin-top: 16px; overflow: hidden; }
+#memoria .barra i { display: block; height: 100%; width: 66%; background: #D4D4D6; border-radius: 2px; }
+#clima { right: 180px; text-align: right; }
+#clima .valor { justify-content: flex-end; }
+#clima svg { width: 40px; height: 28px; align-self: center; transform: translateY(2px); }
+body.sin-clima #clima, body.sin-memoria #memoria { display: none; }
+
+/* ───────────────────────── Tarjetas ───────────────────────── */
+#rejilla { position: absolute; inset: 0; }
+.tarjeta {
+  position: absolute; left: 0; top: 0; width: 360px; height: 202px;
+  transition: transform var(--t-foco) var(--ease-out), opacity 160ms var(--ease-out);
+  will-change: transform;
+}
+.tarjeta.recolocando { transition: transform 260ms var(--ease-mover), opacity 160ms var(--ease-out); }
+.tarjeta .cara {
+  position: absolute; inset: 0; border-radius: 10px; overflow: hidden;
+  box-shadow: 0 2px 3px rgba(var(--sombra-calida), .55), 0 10px 22px rgba(var(--sombra-calida), .35);
+}
+.tarjeta .cara svg { display: block; width: 100%; height: 100%; }
+.tarjeta .grano {
+  position: absolute; inset: 0; background: url("assets/grano.png") 0 0 / 128px 128px;
+  mix-blend-mode: soft-light; opacity: .55; pointer-events: none;
+}
+/* Reposo: atenuada. Foco: plena. Es una capa de opacidad, no un filtro. */
+.tarjeta .sombra-reposo {
+  position: absolute; inset: 0; background: #000; opacity: .22;
+  transition: opacity var(--t-foco) var(--ease-out);
+}
+body.base-grafito .tarjeta .sombra-reposo { opacity: .22; }
+.tarjeta.foco .sombra-reposo { opacity: 0; }
+body.menu-abierto .tarjeta:not(.foco) .sombra-reposo { opacity: .72; transition-duration: var(--t-menu); }
+.tarjeta .anillo {
+  position: absolute; inset: -7px; border-radius: 15px;
+  box-shadow: 0 0 0 2px var(--foco); opacity: 0;
+  transition: opacity var(--t-foco) var(--ease-out);
+}
+.tarjeta.foco .anillo { opacity: 1; }
+.tarjeta.pulsada { transition-duration: 100ms; }
+.tarjeta.saliendo { opacity: 0; transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+
+/* Nombre de la app enfocada: se escribe de izquierda a derecha */
+#nombre {
+  position: absolute; left: 0; top: 0; font-size: 26px; line-height: 32px; font-weight: 500;
+  letter-spacing: .005em; white-space: nowrap; color: var(--tinta-1);
+}
+.revelar {
+  -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%); mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  -webkit-mask-size: 250% 100%; mask-size: 250% 100%;
+  -webkit-mask-position: 100% 0; mask-position: 100% 0;
+}
+.revelar.sin-anim { transition: none !important; }
+.revelar.visto {
+  -webkit-mask-position: 0 0; mask-position: 0 0;
+  transition: -webkit-mask-position 200ms var(--ease-out), mask-position 200ms var(--ease-out);
+}
+#nombre .ayuda { font-weight: 400; color: var(--tinta-3); margin-left: 14px; }
+#nombre .cursor { display: inline-block; width: 2px; height: 28px; background: var(--tinta-1); vertical-align: -5px; margin-left: 2px; animation: parpadeo 1s steps(1) infinite; }
+@keyframes parpadeo { 50% { opacity: 0; } }
+
+/* Pulsación larga: un hilo que se llena mientras se mantiene OK */
+#carga {
+  position: absolute; left: 0; top: 0; width: 360px; height: 2px; background: var(--tinta-1);
+  transform-origin: 0 50%; transform: scaleX(0); opacity: 0;
+}
+#carga.activa { opacity: 1; transform: scaleX(1); transition: transform 350ms linear 150ms, opacity 0ms linear 150ms; }
+
+/* ───────────────────────── Menú de la app ───────────────────────── */
+#menu {
+  position: absolute; left: 0; top: 0; width: 320px; padding: 18px 12px 12px;
+  border-radius: 12px; background: #161618;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 18px 40px rgba(0,0,0,.45);
+  visibility: hidden;
+}
+#menu.revelar {
+  -webkit-mask-image: linear-gradient(90deg, #000 42%, transparent 58%); mask-image: linear-gradient(90deg, #000 42%, transparent 58%);
+}
+#menu.revelar.sin-anim { transition: none !important; }
+.revelar.visto { transition: -webkit-mask-position var(--t-menu) var(--ease-out), mask-position var(--t-menu) var(--ease-out); }
+#menu.abierto { visibility: visible; }
+/* En la última columna se abre hacia la izquierda: el barrido sale de la tarjeta, de derecha a izquierda */
+#menu.revelar.hacia-izquierda { -webkit-mask-image: linear-gradient(270deg, #000 42%, transparent 58%); mask-image: linear-gradient(270deg, #000 42%, transparent 58%); -webkit-mask-position: 0 0; mask-position: 0 0; }
+#menu.revelar.hacia-izquierda.visto { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+#menu .titulo { font-size: 22px; line-height: 28px; color: var(--tinta-3); padding: 0 16px 10px; }
+.opcion {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 60px; padding: 0 16px; border-radius: 9px;
+  font-size: 27px; color: var(--tinta-2);
+  }
+.opcion.foco { background: var(--superficie); color: var(--tinta-1); }
+
+/* ───────────────────────── Panel Personalizar ───────────────────────── */
+#panel {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 760px; visibility: hidden;
+  -webkit-mask-image: linear-gradient(90deg, #000 37%, transparent 45.5%); mask-image: linear-gradient(90deg, #000 37%, transparent 45.5%);
+  -webkit-mask-size: 220% 100%; mask-size: 220% 100%;
+  -webkit-mask-position: 100% 0; mask-position: 100% 0;
+  transition: -webkit-mask-position var(--t-cierre) var(--ease-out), mask-position var(--t-cierre) var(--ease-out), visibility 0s linear var(--t-cierre);
+}
+body.panel-abierto #panel {
+  visibility: visible; -webkit-mask-position: 0 0; mask-position: 0 0;
+  transition: -webkit-mask-position var(--t-panel) var(--ease-cajon), mask-position var(--t-panel) var(--ease-cajon), visibility 0s;
+}
+/* Instantánea de Inicio desenfocada UNA vez al abrir (en Android: un bitmap reducido y desenfocado una vez) */
+#panel-fondo { position: absolute; inset: 0; overflow: hidden; }
+#panel-fondo .copia { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; filter: blur(40px) saturate(.6); transform: scale(1.02); transform-origin: 0 50%; }
+#panel-fondo::after { content: ""; position: absolute; inset: 0; background: rgba(12,12,13,.86); }
+#panel-contenido { position: absolute; left: 120px; top: 100px; width: 500px; }
+#panel h1 { font-family: "RHD"; font-weight: 300; font-size: 48px; line-height: 56px; letter-spacing: -.01em; margin-bottom: 44px; }
+.fila { display: flex; justify-content: space-between; align-items: center; height: 72px; margin: 0 -20px; padding: 0 20px; border-radius: 10px; }
+.fila .clave { font-size: 26px; color: var(--tinta-2); }
+.fila .val { font-size: 26px; color: var(--tinta-2); display: flex; align-items: center; gap: 12px; }
+.fila .flecha { width: 10px; height: 16px; opacity: 0; color: var(--tinta-3); }
+.fila.foco { background: var(--superficie); }
+.fila.foco .clave, .fila.foco .val { color: var(--tinta-1); }
+.fila.foco .flecha { opacity: 1; }
+.nota { font-size: 24px; line-height: 34px; color: var(--tinta-3); max-width: 440px; }
+.grupo { font-size: 22px; color: var(--tinta-3); margin: 34px 0 10px; }
+#panel .pista { position: absolute; left: 120px; bottom: 108px; font-size: 22px; color: var(--tinta-3); }
+
+/* ───────────────────────── Abrir app (simulado) ───────────────────────── */
+#lanzar {
+  position: absolute; inset: 0; background: #000; display: grid; place-items: center;
+  font-size: 26px; color: var(--tinta-3); opacity: 0; pointer-events: none;
+  transition: opacity 180ms var(--ease-out);
+}
+#lanzar.activo { opacity: 1; }
+
+/* ───────────────────────── Entrada en frío (solo al arrancar la tele) ───────────────────────── */
+body.entrando #rejilla {
+  -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%); mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  -webkit-mask-size: 250% 100%; mask-size: 250% 100%;
+  animation: barrido 700ms var(--ease-out) both;
+}
+@keyframes barrido { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+body.entrando .info { animation: aparecer 420ms var(--ease-out) 160ms both; }
+@keyframes aparecer { from { opacity: 0; } }
+
+/* Capturas y movimiento reducido */
+body.quieto *, body.quieto *::after { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .revelar, #panel, body.entrando #rejilla, .digito.nuevo { -webkit-mask-image: none !important; mask-image: none !important; }
+  .revelar { opacity: 0; } .revelar.sin-anim { transition: none !important; }
+.revelar.visto { opacity: 1; transition: opacity 160ms ease-out; }
+  #panel { opacity: 0; transition: opacity 160ms ease-out, visibility 0s linear 160ms; }
+  body.panel-abierto #panel { opacity: 1; transition: opacity 200ms ease-out; }
+  body.panel-abierto #home { transform: none; }
+  .tarjeta, .tarjeta.recolocando { transition: opacity 160ms ease-out; }
+  .digito.nuevo { animation: aparecer 300ms ease-out both; }
+  body.entrando #rejilla { animation: aparecer 300ms ease-out both; }
+}
+</style>
+</head>
+<body>
+<div id="tv">
+  <div id="home" class="lienzo">
+    <div id="ajustar" class="info">
+      <svg viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M1 5h28M1 17h28"/><circle cx="20" cy="5" r="3.6" fill="#0F0F10"/><circle cx="10" cy="17" r="3.6" fill="#0F0F10"/>
+      </svg>
+      <span class="rotulo revelar" id="ajustar-rotulo">Personalizar</span>
+    </div>
+
+    <div id="reloj" class="info"><div id="hora"></div><div id="fecha"></div></div>
+
+    <div id="rejilla"></div>
+    <div id="nombre" class="revelar"></div>
+    <div id="carga"></div>
+
+    <div id="memoria" class="pie info">
+      <div class="etiqueta">Memoria</div>
+      <div class="valor"><span class="cifra">1,2</span><span class="texto">de 1,8 GB</span></div>
+      <div class="barra"><i></i></div>
+    </div>
+    <div id="clima" class="pie info">
+      <div class="etiqueta">Girona</div>
+      <div class="valor">
+        <svg viewBox="0 0 40 28"><path fill="#D4D4D6" d="M11 26.5h19.5a7.5 7.5 0 0 0 .9-14.95A10.5 10.5 0 0 0 11.6 9.3 8.6 8.6 0 0 0 11 26.5Z"/></svg>
+        <span class="cifra">14°</span><span class="texto">Nublado</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="velo"></div>
+
+  <div id="menu" class="revelar">
+    <div class="titulo" id="menu-titulo"></div>
+    <div class="opcion" data-accion="mover">Mover</div>
+    <div class="opcion" data-accion="ocultar">Ocultar</div>
+    <div class="opcion" data-accion="renombrar">Renombrar</div>
+  </div>
+
+  <div id="panel">
+    <div id="panel-fondo"></div>
+    <div id="panel-contenido">
+      <h1>Personalizar</h1>
+      <div id="filas"></div>
+    </div>
+    <div class="pista">Cambia con ◂ ▸ o con OK. Atrás para cerrar.</div>
+  </div>
+
+  <div id="lanzar"><span id="lanzar-texto"></span></div>
+</div>
+
+<script>
+/* ═════════════════════════ Pack de banners (16:9, 160×90 unidades) ═════════════════════════
+   Material heredado de ICONOS: una luz arriba a la izquierda, rampa satinada en diagonal, relieve
+   con copia desplazada en negro cálido (abajo-derecha) y en blanco (arriba-izquierda), sin brillos.
+   «tinta» = los detalles negros (grafito de ICONOS aclarado para la tele).                     */
+const MATERIAL = {
+  blanco:  { base: ["#F9F9FA", "#ECEDEF", "#DCDDE2"], tinta: ["#5A5A5B", "#414142", "#2A2A2B"] },
+  grafito: { base: ["#565657", "#3E3E40", "#28282A"], tinta: ["#F2F2F2", "#E2E3E7", "#CFD0D6"] },
+};
+const ACENTO = {
+  rojo: "#E62117", rojoSmart: "#E8473A", morado: "#9146FF",
+  naranjaRtve: "#F26B1D", naranjaDl: "#EE8A2E", naranjaTienda: "#F49B1A",
+};
+function mezcla(hex, con, t) {
+  const a = parseInt(hex.slice(1), 16), b = parseInt(con.slice(1), 16);
+  const c = [16, 8, 0].map(s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t));
+  return "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+}
+
+// Pieza en relieve: sombra cálida (+0,6) y luz (−0,45) detrás de la forma, como el relieve unificado v1.17.
+function relieve(forma, relleno) {
+  return `<g transform="translate(.6 .6)" opacity=".42">${forma("#1A1214")}</g>` +
+         `<g transform="translate(-.45 -.45)" opacity=".55">${forma("#FFFFFF")}</g>` + forma(relleno);
+}
+// Pieza hundida dentro de otra: el hueco muestra la base y un filo de sombra arriba a la izquierda.
+function hundido(id, forma) {
+  return `<clipPath id="${id}">${forma("#000")}</clipPath>` +
+         `<g class="hueco" clip-path="url(#${id})"><rect width="160" height="90" fill="#1A1214" opacity=".55"/>` +
+         `<g transform="translate(.7 .7)">${forma(`url(#${id.split("-")[0]}-base)`)}</g></g>`;
+}
+
+const ESCALA_ICONO = { downloader: 1.24, tienda: 1.2, ajustes: 1.22 };
+const LOGOS = {
+  ltube: (p) => {
+    const insignia = f => `<rect x="0" y="0" width="30" height="21" rx="6" fill="${f}"/>`;
+    const triangulo = f => `<path d="M12 6.2 20.4 10.5 12 14.8Z" fill="${f}"/>`;
+    const palabra = f => `<text x="37" y="17.6" font-family="RHD" font-weight="700" font-size="21" letter-spacing="-.6" fill="${f}">LTube</text>`;
+    return relieve(insignia, `url(#${p}-tinta)`) + hundido(`${p}-h1`, triangulo) + relieve(palabra, `url(#${p}-tinta)`);
+  },
+  smarttube: (p) => {
+    const aro = f => `<circle cx="11" cy="10.5" r="11" fill="${f}"/>`;
+    const hueco = f => `<circle cx="11" cy="10.5" r="7.6" fill="${f}"/>`;
+    const tri = f => `<path d="M8.6 6.4 15.4 10.5 8.6 14.6Z" fill="${f}"/>`;
+    const palabra = f => `<text x="29" y="17" font-family="RHD" font-weight="600" font-size="19" letter-spacing="-.3" fill="${f}">SmartTube</text>`;
+    return relieve(aro, `url(#${p}-tinta)`) + hundido(`${p}-h1`, hueco) + relieve(tri, `url(#${p}-acento)`) + relieve(palabra, `url(#${p}-tinta)`);
+  },
+  youtube: (p) => {
+    const insignia = f => `<rect x="0" y="0" width="31" height="22" rx="6.5" fill="${f}"/>`;
+    const tri = f => `<path d="M12.4 6.4 20.6 11 12.4 15.6Z" fill="${f}"/>`;
+    const palabra = f => `<text x="36" y="17.8" font-family="RHD" font-weight="700" font-size="20.5" letter-spacing="-.7" fill="${f}">YouTube</text>`;
+    return relieve(insignia, `url(#${p}-acento)`) + hundido(`${p}-h1`, tri) + relieve(palabra, `url(#${p}-tinta)`);
+  },
+  twitch: (p) => {
+    // Bocadillo «glitch» redibujado sobre la rejilla de 24 del original, escalado a 44 u de alto.
+    const k = 44 / 24;
+    const bocadillo = f => `<path transform="scale(${k})" d="M2.15 0 .54 4.12v16.84h5.73V24h3.22l3.05-3.04h4.66l6.27-6.27V0Z" fill="${f}"/>`;
+    const ojos = f => `<path transform="scale(${k})" d="M9.85 6.27H12v6.26H9.85ZM15.58 6.27h2.15v6.26h-2.15Z" fill="${f}"/>`;
+    return relieve(bocadillo, `url(#${p}-acento)`) + hundido(`${p}-h1`, ojos);
+  },
+  rtve: (p) => {
+    const rtve = f => `<text x="0" y="20" font-family="RHD" font-weight="800" font-size="25" letter-spacing="-.9" fill="${f}">rtve</text>`;
+    const play = f => `<text x="54" y="20" font-family="Georgia, 'Noto Serif', serif" font-weight="400" font-size="25" letter-spacing="-.2" fill="${f}">play</text>`;
+    return relieve(rtve, `url(#${p}-acento)`) + relieve(play, `url(#${p}-tinta)`);
+  },
+  downloader: (p) => {
+    const d = f => `<path fill-rule="evenodd" d="M9 0h10a17 17 0 0 1 0 34H9Zm7 8v18h3a9 9 0 0 0 0-18Z" fill="${f}"/>`;
+    const flecha = f => `<path d="M-5.5 4h7v16.5h5L-2 31.5-12 20.5h6.5Z" fill="${f}"/>`;
+    return relieve(d, `url(#${p}-tinta)`) + relieve(flecha, `url(#${p}-acento)`);
+  },
+  tienda: (p) => {
+    const bolsa = f => `<path d="M3 10h28l-2.1 23.4a2.6 2.6 0 0 1-2.6 2.4H7.7a2.6 2.6 0 0 1-2.6-2.4Z" fill="${f}"/>`;
+    const asa = f => `<path d="M11 13V8.4a6 6 0 0 1 12 0V13" fill="none" stroke="${f}" stroke-width="2.4" stroke-linecap="round"/>`;
+    const sonrisa = f => `<path d="M10 23.2q7 4.6 14 0m-2.8-1.4 3.1.9-.7 3.1" fill="none" stroke="${f}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return relieve(asa, `url(#${p}-tinta)`) + relieve(bolsa, `url(#${p}-tinta)`) + relieve(sonrisa, `url(#${p}-acento)`);
+  },
+  ajustes: (p) => {
+    // Engranaje de 8 dientes con ángulos de flanco suaves; el hueco central va hundido.
+    const n = 8, R = 17, r = 13.4, cx = 17, cy = 17; let d = "";
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, w = Math.PI / n;
+      const pts = [[r, a - w * .62], [R, a - w * .34], [R, a + w * .34], [r, a + w * .62]];
+      pts.forEach(([rad, ang], j) => { d += (i === 0 && j === 0 ? "M" : "L") + (cx + rad * Math.cos(ang)).toFixed(2) + " " + (cy + rad * Math.sin(ang)).toFixed(2); });
+    }
+    d += "Z";
+    const rueda = f => `<path d="${d}" fill="${f}"/>`;
+    const eje = f => `<circle cx="17" cy="17" r="5.6" fill="${f}"/>`;
+    return relieve(rueda, `url(#${p}-tinta)`) + hundido(`${p}-h1`, eje);
+  },
+};
+
+function banner(app, materialNombre) {
+  const m = MATERIAL[materialNombre], p = app.id, ac = ACENTO[app.acento] || "#888888";
+  const rampa = (id, c, x2 = 1, y2 = 1, units = "objectBoundingBox") =>
+    `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}" gradientUnits="${units}">` +
+    c.map((col, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${col}"/>`).join("") + `</linearGradient>`;
+  return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+      ${rampa(p + "-base", m.base, 160, 90, "userSpaceOnUse")}
+      ${rampa(p + "-tinta", m.tinta)}
+      ${rampa(p + "-acento", [mezcla(ac, "#FFFFFF", .1), ac, mezcla(ac, "#000000", .16)])}
+      <linearGradient id="${p}-aroL" x1="0" y1="0" x2="60" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${p}-aroD" x1="100" y1="30" x2="160" y2="90" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient>
+    </defs>
+    <rect width="160" height="90" fill="url(#${p}-base)"/>
+    <g class="logo" data-escala="${ESCALA_ICONO[app.id] || 1}">${LOGOS[app.id](p)}</g>
+    <rect x=".5" y=".5" width="159" height="89" rx="4.4" fill="none" stroke="url(#${p}-aroL)" stroke-width="1"/>
+    <rect x=".5" y=".5" width="159" height="89" rx="4.4" fill="none" stroke="url(#${p}-aroD)" stroke-width="1"/>
+  </svg>`;
+}
+
+/* ═════════════════════════ Estado ═════════════════════════ */
+const APPS = [
+  { id: "ltube", nombre: "LTube" },
+  { id: "smarttube", nombre: "SmartTube", acento: "rojoSmart" },
+  { id: "youtube", nombre: "YouTube", acento: "rojo" },
+  { id: "twitch", nombre: "Twitch", acento: "morado" },
+  { id: "rtve", nombre: "RTVE Play", acento: "naranjaRtve" },
+  { id: "downloader", nombre: "Downloader", acento: "naranjaDl" },
+  { id: "tienda", nombre: "Tienda de aplicaciones", acento: "naranjaTienda" },
+  { id: "ajustes", nombre: "Ajustes" },
+];
+const params = new URLSearchParams(location.search);
+const cfg = { material: params.get("base") === "grafito" ? "grafito" : "blanco", h24: true, clima: true, memoria: true };
+let orden = APPS.map(a => a.id);          // apps visibles en orden
+let ocultas = [];
+let zona = "rejilla", foco = 0;           // zona: ajustar | rejilla | menu | mover | renombrar | panel
+let focoMenu = 0, focoPanel = 0, renombrando = "";
+
+const COLS = 4, W = 360, H = 202, GX = 40, GY = 96, X0 = 180, Y0 = 300, ESCALA_FOCO = 1.06;
+const pos = i => ({ x: X0 + (i % COLS) * (W + GX), y: Y0 + Math.floor(i / COLS) * (H + GY) });
+const $ = s => document.querySelector(s);
+const app = id => APPS.find(a => a.id === id);
+
+/* ═════════════════════════ Pintado ═════════════════════════ */
+function construirTarjetas() {
+  const rej = $("#rejilla"); rej.innerHTML = "";
+  APPS.forEach(a => {
+    const el = document.createElement("div");
+    el.className = "tarjeta"; el.dataset.id = a.id;
+    el.innerHTML = `<div class="anillo"></div><div class="cara">${banner(a, cfg.material)}<div class="grano"></div><div class="sombra-reposo"></div></div>`;
+    rej.appendChild(el);
+  });
+  return document.fonts.ready.then(centrarLogos);
+}
+function centrarLogos() {
+  // Centrado óptico: el centro de la caja del logo cae 1 u por encima del centro geométrico.
+  document.querySelectorAll(".logo").forEach(g => {
+    g.removeAttribute("transform");
+    // La caja se mide sin los huecos (su rectángulo interior ocupa toda la tarjeta).
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    [...g.children].filter(c => !c.matches("clipPath, .hueco")).forEach(c => {
+      const r = c.getBBox(); const t = c.transform.baseVal.consolidate();
+      const m = t ? t.matrix : { a: 1, d: 1, e: 0, f: 0 };
+      x0 = Math.min(x0, r.x * m.a + m.e); y0 = Math.min(y0, r.y * m.d + m.f);
+      x1 = Math.max(x1, (r.x + r.width) * m.a + m.e); y1 = Math.max(y1, (r.y + r.height) * m.d + m.f);
+    });
+    const b = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+    const k = +g.dataset.escala || 1, cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    g.setAttribute("transform", `translate(80 44) scale(${k}) translate(${(-cx).toFixed(2)} ${(-cy).toFixed(2)})`);
+  });
+}
+function colocar() {
+  document.querySelectorAll(".tarjeta").forEach(el => {
+    const i = orden.indexOf(el.dataset.id);
+    if (i < 0) { el.style.visibility = "hidden"; return; }
+    el.style.visibility = "";
+    const { x, y } = pos(i);
+    const enfocada = (zona === "rejilla" || zona === "menu" || zona === "mover" || zona === "renombrar") && i === foco;
+    let s = enfocada ? ESCALA_FOCO : 1;
+    if (zona === "mover" && enfocada) s = 1.09;
+    if (el.classList.contains("pulsada")) s = 1.02;
+    el.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    el.classList.toggle("foco", enfocada);
+  });
+  $("#ajustar").classList.toggle("foco", zona === "ajustar");
+  if (zona === "ajustar") revelar($("#ajustar-rotulo")); else $("#ajustar-rotulo").classList.remove("visto");
+  pintarNombre();
+}
+function revelar(el) {
+  el.classList.remove("visto"); void el.offsetWidth; el.classList.add("visto");
+}
+let ultimoNombre = "";
+function pintarNombre() {
+  const n = $("#nombre");
+  if (!["rejilla", "menu", "mover", "renombrar"].includes(zona) || !orden.length) { n.classList.remove("visto"); ultimoNombre = ""; return; }
+  const { x, y } = pos(foco);
+  const crecimiento = (H * ESCALA_FOCO - H) / 2;
+  n.style.transform = `translate(${x - (W * ESCALA_FOCO - W) / 2}px, ${y + H + crecimiento + 18}px)`;
+  const a = app(orden[foco]);
+  let html = a.nombre;
+  if (zona === "mover") html += `<span class="ayuda">Muévela con las flechas. OK para soltarla.</span>`;
+  if (zona === "renombrar") html = `${renombrando}<span class="cursor"></span><span class="ayuda">OK para guardar</span>`;
+  if (html !== ultimoNombre) {
+    n.innerHTML = html; ultimoNombre = html;
+    // Con la flecha mantenida (repetición < 180 ms) el nombre cambia sin animación.
+    const ahora = performance.now(), rapido = ahora - (pintarNombre.ultimo || 0) < 180; pintarNombre.ultimo = ahora;
+    if (zona === "renombrar" || rapido) { n.classList.add("sin-anim", "visto"); void n.offsetWidth; n.classList.remove("sin-anim"); }
+    else revelar(n);
+  }
+}
+
+/* Reloj */
+let horaPrevia = "";
+function pintarReloj() {
+  const d = new Date();
+  let h = d.getHours(), suf = "";
+  if (!cfg.h24) { suf = h < 12 ? "a. m." : "p. m."; h = h % 12 || 12; }
+  const txt = (cfg.h24 ? String(h).padStart(2, "0") : String(h)) + ":" + String(d.getMinutes()).padStart(2, "0");
+  if (txt !== horaPrevia) {
+    const anterior = horaPrevia; horaPrevia = txt;
+    $("#hora").innerHTML = [...txt].map((c, i) => c === ":" ? `<span class="dos-puntos">:</span>`
+      : `<span class="digito${anterior && anterior.length === txt.length && anterior[i] !== c ? " nuevo" : ""}">${c}</span>`).join("")
+      + (suf ? `<span class="sufijo">${suf}</span>` : "");
+  }
+  $("#fecha").textContent = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+}
+
+/* ═════════════════════════ Menú de la app ═════════════════════════ */
+function abrirMenu() {
+  zona = "menu"; focoMenu = 0;
+  const { x, y } = pos(foco), col = foco % COLS, m = $("#menu");
+  const crece = (W * ESCALA_FOCO - W) / 2;
+  // Se abre hacia el lado con sitio: a la derecha de la tarjeta, salvo en la última columna.
+  const izq = col < COLS - 1 ? x + W + crece + 20 : x - crece - 20 - 320;
+  m.style.transform = `translate(${izq}px, ${y - crece}px)`;
+  m.classList.toggle("hacia-izquierda", col === COLS - 1);
+  $("#menu-titulo").textContent = app(orden[foco]).nombre;
+  m.classList.add("abierto"); revelar(m);
+  document.body.classList.add("menu-abierto");
+  pintarMenu(); colocar();
+}
+function cerrarMenu(siguiente = "rejilla") {
+  const m = $("#menu"); m.classList.remove("abierto", "visto");
+  document.body.classList.remove("menu-abierto");
+  zona = siguiente; colocar();
+}
+function pintarMenu() { document.querySelectorAll(".opcion").forEach((o, i) => o.classList.toggle("foco", i === focoMenu)); }
+function accionMenu() {
+  const acc = document.querySelectorAll(".opcion")[focoMenu].dataset.accion;
+  if (acc === "mover") { cerrarMenu("mover"); }
+  if (acc === "renombrar") { renombrando = app(orden[foco]).nombre; cerrarMenu("renombrar"); }
+  if (acc === "ocultar") { cerrarMenu("rejilla"); ocultar(orden[foco]); }
+}
+function ocultar(id) {
+  const el = document.querySelector(`.tarjeta[data-id="${id}"]`);
+  el.classList.add("saliendo");
+  // La tarjeta deja su hueco al instante: las demás se recolocan mientras ella se desvanece.
+  orden = orden.filter(x => x !== id); ocultas.push(id);
+  foco = Math.min(foco, orden.length - 1);
+  document.querySelectorAll(".tarjeta").forEach(t => t.classList.add("recolocando"));
+  const { x, y } = el.style.transform.match(/translate\((?<x>[\d.]+)px, (?<y>[\d.]+)px/).groups;
+  el.style.transform = `translate(${x}px, ${y}px) scale(.96)`;
+  const resto = [...document.querySelectorAll(".tarjeta")].filter(t => t !== el);
+  resto.forEach(t => { const i = orden.indexOf(t.dataset.id); if (i >= 0) { const p = pos(i); t.style.transform = `translate(${p.x}px, ${p.y}px) scale(${i === foco ? ESCALA_FOCO : 1})`; t.classList.toggle("foco", i === foco); } });
+  pintarNombre();
+  setTimeout(() => { el.classList.remove("saliendo"); el.style.visibility = "hidden"; document.querySelectorAll(".tarjeta").forEach(t => t.classList.remove("recolocando")); }, 280);
+  pintarPanel();
+}
+function moverA(nuevo) {
+  if (nuevo < 0 || nuevo >= orden.length) return;
+  const [id] = orden.splice(foco, 1); orden.splice(nuevo, 0, id); foco = nuevo;
+  document.querySelectorAll(".tarjeta").forEach(t => t.classList.add("recolocando"));
+  colocar();
+  clearTimeout(moverA.t); moverA.t = setTimeout(() => document.querySelectorAll(".tarjeta").forEach(t => t.classList.remove("recolocando")), 280);
+}
+
+/* ═════════════════════════ Panel Personalizar ═════════════════════════ */
+const OPCIONES = [
+  { clave: "Tarjetas", valores: ["Blanco satinado", "Grafito"], leer: () => cfg.material === "blanco" ? 0 : 1, poner: i => { cfg.material = i ? "grafito" : "blanco"; aplicarMaterial(); } },
+  { clave: "Reloj", valores: ["24 horas", "12 horas"], leer: () => cfg.h24 ? 0 : 1, poner: i => { cfg.h24 = !i; horaPrevia = ""; pintarReloj(); } },
+  { clave: "Clima", valores: ["Visible", "Oculto"], leer: () => cfg.clima ? 0 : 1, poner: i => { cfg.clima = !i; document.body.classList.toggle("sin-clima", !!i); } },
+  { clave: "Memoria", valores: ["Visible", "Oculta"], leer: () => cfg.memoria ? 0 : 1, poner: i => { cfg.memoria = !i; document.body.classList.toggle("sin-memoria", !!i); } },
+];
+const flechas = `<svg class="flecha" viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2 2 8l6 6"/></svg>`;
+const flechaD = flechas.replace('d="M8 2 2 8l6 6"', 'd="M2 2l6 6-6 6"');
+function filasPanel() {
+  const filas = OPCIONES.map(o => ({ tipo: "opcion", o }));
+  ocultas.forEach(id => filas.push({ tipo: "oculta", id }));
+  return filas;
+}
+function pintarPanel() {
+  const filas = filasPanel(); focoPanel = Math.min(focoPanel, filas.length - 1);
+  let html = "";
+  filas.forEach((f, i) => {
+    if (f.tipo === "oculta" && filas[i - 1].tipo !== "oculta") html += `<div class="grupo">Apps ocultas</div>`;
+    if (f.tipo === "opcion") html += `<div class="fila${i === focoPanel ? " foco" : ""}"><span class="clave">${f.o.clave}</span><span class="val">${flechas}${f.o.valores[f.o.leer()]}${flechaD}</span></div>`;
+    else html += `<div class="fila${i === focoPanel ? " foco" : ""}"><span class="clave">${app(f.id).nombre}</span><span class="val">Mostrar</span></div>`;
+  });
+  if (!ocultas.length) html += `<div class="grupo">Apps ocultas</div><p class="nota">Ninguna. Puedes ocultar una app desde su menú: mantén OK sobre ella.</p>`;
+  $("#filas").innerHTML = html;
+}
+function abrirPanel() {
+  // Instantánea de Inicio tal como está ahora, desenfocada una sola vez.
+  const copia = $("#home").cloneNode(true); copia.removeAttribute("id"); copia.className = "copia lienzo";
+  copia.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+  $("#panel-fondo").replaceChildren(copia);
+  zona = "panel"; focoPanel = 0; pintarPanel();
+  document.body.classList.add("panel-abierto"); colocar();
+}
+function cerrarPanel() { document.body.classList.remove("panel-abierto"); zona = "ajustar"; colocar(); }
+function cambiarOpcion(delta) {
+  const f = filasPanel()[focoPanel];
+  if (f.tipo === "opcion") { const n = f.o.valores.length; f.o.poner((f.o.leer() + delta + n) % n); }
+  else { ocultas = ocultas.filter(x => x !== f.id); orden.push(f.id); const el = document.querySelector(`.tarjeta[data-id="${f.id}"]`); el.style.transition = "none"; colocar(); void el.offsetWidth; el.style.transition = ""; }
+  pintarPanel();
+}
+function aplicarMaterial() {
+  document.body.classList.toggle("base-grafito", cfg.material === "grafito");
+  construirTarjetas().then(() => { colocar(); });
+}
+
+/* ═════════════════════════ Abrir app ═════════════════════════ */
+function abrirApp() {
+  const id = orden[foco], el = document.querySelector(`.tarjeta[data-id="${id}"]`);
+  el.classList.add("pulsada"); colocar();
+  setTimeout(() => { el.classList.remove("pulsada"); colocar(); }, 110);
+  $("#lanzar-texto").textContent = `Abriendo ${app(id).nombre}`;
+  setTimeout(() => $("#lanzar").classList.add("activo"), 90);
+  setTimeout(() => $("#lanzar").classList.remove("activo"), 1100);
+}
+
+/* ═════════════════════════ Mando ═════════════════════════ */
+let pulsacion = null;
+const carga = $("#carga");
+function empezarCarga() {
+  const { x, y } = pos(foco), crece = (H * ESCALA_FOCO - H) / 2;
+  carga.style.left = "0"; carga.style.top = "0";
+  carga.style.translate = `${x - (W * ESCALA_FOCO - W) / 2}px ${y + H + crece + 8}px`;
+  carga.style.width = W * ESCALA_FOCO + "px";
+  carga.classList.add("activa");
+}
+function pararCarga() { carga.classList.remove("activa"); }
+
+document.addEventListener("keydown", e => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Escape", "Backspace", " "].includes(e.key)) e.preventDefault();
+  if (zona === "renombrar") return teclaRenombrar(e);
+  if (e.key === "Enter") {
+    if (e.repeat || pulsacion) return;
+    if (zona === "rejilla" && orden.length) {
+      empezarCarga();
+      pulsacion = { largo: false, t: setTimeout(() => { pulsacion.largo = true; pararCarga(); abrirMenu(); }, 500) };
+    } else pulsacion = { largo: false, t: null };
+    return;
+  }
+  const k = e.key;
+  if (zona === "rejilla") {
+    const fila = Math.floor(foco / COLS), col = foco % COLS, total = orden.length;
+    if (k === "ArrowRight" && foco < total - 1) foco++;
+    if (k === "ArrowLeft" && foco > 0) foco--;
+    if (k === "ArrowDown" && foco + COLS < total) foco += COLS;
+    else if (k === "ArrowDown" && fila === 0 && total > COLS) foco = total - 1;
+    if (k === "ArrowUp") { if (fila > 0) foco -= COLS; else zona = "ajustar"; }
+    colocar();
+  } else if (zona === "ajustar") {
+    if (k === "ArrowDown" || k === "ArrowRight") { zona = "rejilla"; foco = Math.min(foco, COLS - 1, orden.length - 1); colocar(); }   // vuelve a la tarjeta de la que salió
+  } else if (zona === "menu") {
+    if (k === "ArrowDown") focoMenu = Math.min(2, focoMenu + 1);
+    if (k === "ArrowUp") focoMenu = Math.max(0, focoMenu - 1);
+    if (k === "Escape" || k === "ArrowLeft" && foco % COLS < COLS - 1 || k === "ArrowRight" && foco % COLS === COLS - 1) return cerrarMenu();
+    pintarMenu();
+  } else if (zona === "mover") {
+    if (k === "ArrowRight") moverA(foco + 1);
+    if (k === "ArrowLeft") moverA(foco - 1);
+    if (k === "ArrowDown") moverA(Math.min(orden.length - 1, foco + COLS));
+    if (k === "ArrowUp") moverA(Math.max(0, foco - COLS));
+    if (k === "Escape") { zona = "rejilla"; colocar(); }
+  } else if (zona === "panel") {
+    const n = filasPanel().length;
+    if (k === "ArrowDown") focoPanel = Math.min(n - 1, focoPanel + 1);
+    if (k === "ArrowUp") focoPanel = Math.max(0, focoPanel - 1);
+    if (k === "ArrowRight") return cambiarOpcion(1);
+    if (k === "ArrowLeft") return cambiarOpcion(-1);
+    if (k === "Escape") return cerrarPanel();
+    pintarPanel();
+  }
+});
+document.addEventListener("keyup", e => {
+  if (e.key !== "Enter" || !pulsacion) return;
+  const p = pulsacion; pulsacion = null; clearTimeout(p.t); pararCarga();
+  if (p.largo) return;                                   // ya abrió el menú
+  if (zona === "rejilla") abrirApp();
+  else if (zona === "ajustar") abrirPanel();
+  else if (zona === "menu") accionMenu();
+  else if (zona === "mover") { zona = "rejilla"; colocar(); }
+  else if (zona === "panel") cambiarOpcion(1);
+});
+function teclaRenombrar(e) {
+  if (e.type !== "keydown") return;
+  if (e.key === "Enter") { if (renombrando.trim()) app(orden[foco]).nombre = renombrando.trim(); zona = "rejilla"; ultimoNombre = ""; colocar(); return; }
+  if (e.key === "Escape") { zona = "rejilla"; ultimoNombre = ""; colocar(); return; }
+  if (e.key === "Backspace") renombrando = renombrando.slice(0, -1);
+  else if (e.key.length === 1 && renombrando.length < 24) renombrando += e.key;
+  ultimoNombre = ""; pintarNombre();
+}
+
+/* ═════════════════════════ Escalado y arranque ═════════════════════════ */
+function escalar() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); $("#tv").style.transform = `scale(${s})`; }
+addEventListener("resize", escalar); escalar();
+
+const estado = params.get("estado");
+if (params.has("quieto")) document.body.classList.add("quieto");
+else if (!estado) { document.body.classList.add("entrando"); setTimeout(() => document.body.classList.remove("entrando"), 1000); }
+document.body.classList.toggle("base-grafito", cfg.material === "grafito");
+pintarReloj(); setInterval(pintarReloj, 1000);
+
+// Exportación de banners: ?banner=<id>&base=<blanco|grafito> pinta solo ese banner a toda la ventana.
+if (params.has("banner")) {
+  document.body.innerHTML = `<div id="solo" style="position:fixed;inset:0">${banner(app(params.get("banner")), cfg.material)}<div class="grano" style="position:absolute;inset:0;background:url(assets/grano.png) 0 0/256px 256px;mix-blend-mode:soft-light;opacity:.55"></div></div>`;
+  document.querySelector("#solo svg").style.cssText = "width:100%;height:100%;display:block";
+  document.fonts.ready.then(() => { centrarLogos(); document.body.dataset.listo = "1"; });
+} else construirTarjetas().then(() => {
+  if (estado === "tienda") foco = orden.indexOf("tienda");
+  colocar();
+  if (estado === "menu") { foco = orden.indexOf("tienda"); colocar(); abrirMenu(); focoMenu = 1; pintarMenu(); }
+  if (estado === "personalizar") { zona = "ajustar"; colocar(); abrirPanel(); focoPanel = 0; pintarPanel(); }
+  if (estado === "ajustar") { zona = "ajustar"; colocar(); }
+  document.body.dataset.listo = "1";
+});
+</script>
+</body>
+</html>
