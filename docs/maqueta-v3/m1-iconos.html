@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Inicio v3 · M1 solo iconos</title>
+<style>
+@font-face { font-family: "RHD"; src: url("assets/RedHatDisplay-VF.ttf"); font-weight: 300 900; }
+@font-face { font-family: "RHT"; src: url("assets/RedHatText-VF.ttf"); font-weight: 300 700; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+body { display: grid; place-items: center; }
+#tv { position: relative; width: 1920px; height: 1080px; flex: none; overflow: hidden;
+  background: #0F0F10 url("assets/fondo.png") 0 0 / 1920px 1080px; color: #F2F2F2;
+  font-family: "RHT", sans-serif; -webkit-font-smoothing: antialiased; }
+
+/* Lado izquierdo: reloj, fecha y, abajo, clima y memoria (M1) */
+#hora { position: absolute; left: 180px; top: 120px; font-family: "RHD"; font-weight: 300; font-size: 200px;
+  line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#hora i { font-style: normal; color: #6E6E71; display: inline-block; transform: translateY(-.06em); margin: 0 .01em; }
+#fecha { position: absolute; left: 188px; top: 340px; font-size: 32px; color: #8C8C8E; }
+.dato { position: absolute; top: 852px; }
+.dato .e { font-size: 22px; color: #5E5E61; }
+.dato .v { display: flex; align-items: baseline; gap: 14px; margin-top: 8px; }
+.dato .c { font-family: "RHD"; font-weight: 300; font-size: 44px; line-height: 44px; }
+.dato .t { font-size: 26px; color: #8C8C8E; }
+#clima { left: 180px; } #memoria { left: 500px; }
+#memoria .barra { width: 168px; height: 4px; border-radius: 2px; background: #262628; margin-top: 16px; overflow: hidden; }
+#memoria .barra b { display: block; width: 66%; height: 100%; background: #D4D4D6; }
+
+/* Lista con lupa. Cada fila se dibuja a su tamaño MÁXIMO y se escala hacia abajo:
+   solo cambia transform (traslación + escala), nada de layout. */
+#lista { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.fila { position: absolute; left: 0; top: 0; height: 180px; display: flex; align-items: center; gap: 34px;
+  transform-origin: 0 0; will-change: transform; white-space: nowrap; }
+.tarjeta { position: relative; width: 320px; height: 180px; flex: none; }
+/* Placa de grafito satinado: solo existe bajo la lupa. Filo de luz arriba, sombra de contacto corta. */
+.placa { position: absolute; inset: 0; border-radius: 18px; opacity: 0;
+  background: linear-gradient(180deg, #4A4A4C 0%, #3B3B3D 48%, #313133 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.35),
+              0 3px 4px rgba(0,0,0,.45), 0 24px 40px -18px rgba(0,0,0,.7); }
+.placa::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: url("assets/grano.png") 0 0 / 128px; mix-blend-mode: soft-light; opacity: .55; }
+/* Icono en dos capas fijas: gris y color. Solo cambia la opacidad de la de color. */
+.icono { position: absolute; left: 5%; top: 5%; width: 90%; height: 90%; }
+.icono svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.icono .gris { filter: grayscale(1) brightness(.62) contrast(.9); }
+.icono .color { opacity: 0; }
+.nombre { font-family: "RHD"; font-weight: 400; font-size: 66px; line-height: 1; letter-spacing: -.012em; }
+.nombre span { color: #F2F2F2; }
+@media (prefers-reduced-motion: reduce) { .fila { will-change: auto; } }
+#ayuda { display: none; }
+</style></head>
+<body>
+<div id="tv">
+  <div id="hora"></div>
+  <div id="fecha"></div>
+  <div id="clima" class="dato"><div class="e">Girona</div>
+    <div class="v"><svg width="40" height="28" viewBox="0 0 40 28" style="align-self:center"><path fill="#D4D4D6" d="M11 26.5h19.5a7.5 7.5 0 0 0 .9-14.95A10.5 10.5 0 0 0 11.6 9.3 8.6 8.6 0 0 0 11 26.5Z"/></svg><span class="c">14°</span><span class="t">Nublado</span></div></div>
+  <div id="memoria" class="dato"><div class="e">Memoria</div>
+    <div class="v"><span class="c">1,2</span><span class="t">de 1,8 GB</span></div><div class="barra"><b></b></div></div>
+  <div id="lista"></div>
+  <div id="ayuda">↑ ↓ para moverte · mantén la flecha para recorrer</div>
+</div>
+<script>
+// Símbolos oficiales publicados por la comunidad (sin texto, sin fondo propio):
+//  LTube: su logo (docs/ltube/marca/icono.svg) · YouTube y Twitch: Simple Icons (CC0)
+//  rtve y la sonrisa de Amazon: Wikimedia Commons (logotipos de marca) · Ajustes: Material Symbols Rounded (Apache 2.0)
+//  Downloader: redibujado a partir de su banner (no hay vector público).
+// La caja de cada símbolo se calcula sobre su forma real (getBBox) para que llene el 90 % de la tarjeta.
+const APPS = [
+  ["LTube", '<svg><path fill-rule="evenodd" fill="#F2F2F2" d="M38 0H162A38 38 0 0 1 200 38V103A38 38 0 0 1 162 141H38A38 38 0 0 1 0 103V38A38 38 0 0 1 38 0ZM80 40V101L134 70.5Z"/></svg>'],
+  ["YouTube", '<svg><path fill="#fff" d="M9.2 7.8h7.2v8.4H9.2z"/><path fill="#FF0033" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>'],
+  ["Twitch", '<svg><path fill="#fff" d="M20.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/><path fill="#9146FF" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>'],
+  ["RTVE Play", '<svg><defs><linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="43.9" y1="137.3" x2="184.3" y2="-3"><stop offset="0" stop-color="#F5A717"/><stop offset="1" stop-color="#E6511F"/></linearGradient></defs><path fill="url(#gr)" d="M19.366,90.201c0,5.033-3.049,7.32-9.607,7.32C3.049,97.521,0,95.08,0,90.201V30.118 c0-5.336,2.595-7.625,8.386-7.625c5.341,0,7.168,1.219,8.39,5.795c0.303,0.914,0.762,1.371,1.217,1.371 c0.459,0,0.762-0.152,1.832-1.219c3.812-3.658,10.218-5.947,16.776-5.947c3.963,0,5.947,2.135,5.947,6.252 c0,9.607-1.832,13.116-6.558,13.116c-11.591,0-17.079,6.25-16.624,18.909V90.201z M49.716,8.768c0-5.185,3.049-7.625,9.607-7.625 c6.709,0,9.759,2.441,9.759,7.625v10.98c0,2.287,0.762,3.049,3.049,3.049h5.185c5.185,0,7.623,2.898,7.623,9.15 c0,6.099-2.439,8.996-7.623,8.996h-5.185c-2.135,0-3.049,0.916-3.049,3.051V66.87c0,10.369,3.352,15.4,10.218,15.4 c1.676,0,3.352-0.152,7.926-0.609c0.459-0.154,0.918-0.154,1.529-0.154c3.352,0,4.877,1.678,4.877,5.642 c0,7.474-6.558,11.591-18.144,11.591c-17.083,0-25.772-11.132-25.772-32.938V8.768z M135.872,33.319 c3.054-8.845,5.341-10.978,11.591-10.978c5.795,0,8.845,2.287,8.845,6.556c0,1.068-0.152,1.525-0.762,3.357l-20.28,54.744 c-3.054,8.388-5.492,10.523-11.591,10.523c-6.099,0-8.542-2.135-11.591-10.523l-20.28-54.744c-0.611-1.525-0.767-2.289-0.767-3.357 c0-4.269,3.054-6.556,8.845-6.556c6.255,0,8.39,2.133,11.439,10.978l10.218,29.432c0.459,1.221,1.065,1.832,2.135,1.832 c0.914,0,1.676-0.611,1.984-1.832L135.872,33.319z M178.423,76.323c-1.832,0-2.595,0.765-2.595,2.289 c0,15.095,9.915,24.399,26.231,24.399c5.795,0,9.759-0.916,16.927-3.812c2.443-0.916,3.508-1.221,4.574-1.221 c2.595,0,4.427,2.287,4.427,5.795c0,9.15-12.505,16.165-29.129,16.165c-27.145,0-42.396-17.386-42.396-48.343 c0-30.651,14.64-49.103,38.887-49.103c20.739,0,34.617,15.554,34.617,38.734c0,11.591-3.049,15.097-13.267,15.097H178.423z M208.921,60.923c1.832,0,2.443-0.762,2.443-2.746c0-14.029-6.103-21.655-17.083-21.655c-10.824,0-18.144,9.15-18.144,22.266 c0,1.373,0.914,2.135,2.439,2.135H208.921z"/></svg>'],
+  ["Downloader", '<svg><mask id="dlm" maskUnits="userSpaceOnUse" x="-20" y="-10" width="80" height="70"><rect x="-20" y="-10" width="80" height="70" fill="#fff"/><path d="M-9.4 23H23.4L7 39.4Z"/></mask><path fill="#F47B20" fill-rule="evenodd" mask="url(#dlm)" d="M0 0H22A22 22 0 0 1 22 44H0ZM13 9V23H21A7 7 0 0 0 21 9Z"/><path fill="#F47B20" d="M-6 23H20L7 36Z"/></svg>'],
+  ["Tienda", '<svg><g fill="#FF9900"><path d="M296.28,401.28c-9.65,7.12-23.64,10.91-35.68,10.91A64.58,64.58,0,0,1,217,395.56c-.9-.82-.1-1.93,1-1.3a87.74,87.74,0,0,0,43.61,11.57A86.77,86.77,0,0,0,294.87,399C296.51,398.33,297.87,400.1,296.28,401.28Z"/><path d="M300.29,396.69c-1.23-1.58-8.16-.75-11.27-.38-.94.11-1.09-.71-.24-1.31,5.52-3.88,14.57-2.76,15.63-1.46s-.28,10.38-5.45,14.71c-.8.67-1.55.31-1.2-.57C298.92,404.79,301.53,398.28,300.29,396.69Z"/></g></svg>'],
+  ["Ajustes", '<svg><path fill="#C9CACF" transform="translate(0 960)" d="M433-80q-27 0-46.5-18T363-142l-9-66q-13-5-24.5-12T307-235l-62 26q-25 11-50 2t-39-32l-47-82q-14-23-8-49t27-43l53-40q-1-7-1-13.5v-27q0-6.5 1-13.5l-53-40q-21-17-27-43t8-49l47-82q14-23 39-32t50 2l62 26q11-8 23-15t24-12l9-66q4-26 23.5-44t46.5-18h94q27 0 46.5 18t23.5 44l9 66q13 5 24.5 12t22.5 15l62-26q25-11 50-2t39 32l47 82q14 23 8 49t-27 43l-53 40q1 7 1 13.5v27q0 6.5-2 13.5l53 40q21 17 27 43t-8 49l-48 82q-14 23-39 32t-50-2l-60-26q-11 8-23 15t-24 12l-9 66q-4 26-23.5 44T527-80h-94Zm49-260q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Z"/></svg>'],
+];
+
+/* ── Parámetros de la lupa (en px a 1920×1080) ── */
+const H_MAX = 180;      // alto de la tarjeta bajo la lupa (90 dp)
+const H_MIN = 72;       // alto de las que están lejos (32 dp)
+const RADIO = 2.4;      // alcance de la lupa, en filas: a 2,4 filas ya no agranda
+const HUECO = 0.16;     // separación entre filas, proporcional al alto de cada una
+const CENTRO_Y = 540;   // el bloque se mantiene centrado en vertical
+const EJE_X = 1400;     // eje vertical de la columna: cada tarjeta crece por igual a ambos lados
+// Muelle crítico (sin rebote): rigidez 260 → se asienta en ~0,3 s y conserva la velocidad si se interrumpe.
+const RIGIDEZ = 260, AMORT = 2 * Math.sqrt(RIGIDEZ);
+
+// Campana de coseno, la misma forma que la ampliación del Dock: plana arriba, sin picos.
+const campana = d => d >= RADIO ? 0 : (Math.cos(Math.PI * d / RADIO) + 1) / 2;
+
+const lista = document.getElementById("lista");
+const filas = APPS.map(([n, svg]) => {
+  const el = document.createElement("div"); el.className = "fila";
+  el.innerHTML = `<div class="tarjeta"><div class="placa"></div><div class="icono">${svg.replace("<svg", '<svg class="gris"')}${svg.replace("<svg", '<svg class="color"')}</div></div>`;
+  lista.appendChild(el); return el;
+});
+// Caja de cada símbolo ajustada a su forma real: así todos llenan el 90 % sin márgenes propios.
+document.querySelectorAll(".icono svg").forEach(sv => { const b = sv.getBBox(); sv.setAttribute("viewBox", `${b.x} ${b.y} ${b.width} ${b.height}`); });
+const placas = filas.map(f => f.querySelector(".placa"));
+const colores = filas.map(f => f.querySelector(".color"));
+
+let objetivo = 0, p = 0, v = 0, ultimo = performance.now(), animando = false;
+const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function pintar() {
+  // Alto de cada fila según su distancia a la lupa (p es continuo).
+  const g = filas.map((_, i) => campana(Math.abs(i - p)));
+  const h = g.map(k => H_MIN + (H_MAX - H_MIN) * k);
+  const total = h.reduce((a, b) => a + b, 0) + h.slice(0, -1).reduce((a, b) => a + b * HUECO, 0);
+  let y = CENTRO_Y - total / 2;
+  filas.forEach((el, i) => {
+    const s = h[i] / H_MAX;
+    el.style.transform = `translate3d(${(EJE_X - 160 * s).toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
+    // La placa es la selección: solo existe a menos de 0,62 filas de la lupa. El color llega antes, con la campana.
+    const d = Math.abs(i - p), cerca = Math.max(0, 1 - d / 0.62);   // a 0,62 filas ya no hay placa
+    placas[i].style.opacity = (cerca * cerca * (3 - 2 * cerca)).toFixed(3);   // smoothstep: entra y sale sin escalón
+    // Color solo en la elegida (a menos de 0,95 filas): sin estados intermedios grises-anaranjados en las vecinas.
+    const tono = Math.max(0, 1 - d / 0.95);
+    colores[i].style.opacity = (tono * tono * (3 - 2 * tono)).toFixed(3);
+    y += h[i] * (1 + HUECO);
+  });
+}
+
+function paso(ahora) {
+  const dt = Math.min(0.032, (ahora - ultimo) / 1000); ultimo = ahora;
+  const a = RIGIDEZ * (objetivo - p) - AMORT * v;
+  v += a * dt; p += v * dt;
+  if (Math.abs(objetivo - p) < 0.0005 && Math.abs(v) < 0.001) { p = objetivo; v = 0; animando = false; pintar(); return; }
+  pintar(); requestAnimationFrame(paso);
+}
+function ir(n) {
+  objetivo = Math.max(0, Math.min(filas.length - 1, n));
+  if (reducido) { p = objetivo; v = 0; pintar(); return; }
+  if (!animando) { animando = true; ultimo = performance.now(); requestAnimationFrame(paso); }
+}
+addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); ir(objetivo + 1); }
+  if (e.key === "ArrowUp") { e.preventDefault(); ir(objetivo - 1); }
+});
+
+// Reloj
+function reloj() {
+  const d = new Date();
+  document.getElementById("hora").innerHTML = String(d.getHours()).padStart(2, "0") + "<i>:</i>" + String(d.getMinutes()).padStart(2, "0");
+  document.getElementById("fecha").textContent = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+}
+reloj(); setInterval(reloj, 1000);
+
+// Escalado a la ventana
+const tv = document.getElementById("tv");
+const escalar = () => tv.style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`;
+addEventListener("resize", escalar); escalar();
+
+// ?foco=n para capturas
+const q = new URLSearchParams(location.search);
+objetivo = Math.round(+(q.get("p") ?? q.get("foco") ?? 0)); p = +(q.get("p") ?? q.get("foco") ?? 0);
+pintar();
+</script>
+</body></html>
